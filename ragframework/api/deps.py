@@ -63,12 +63,18 @@ def require_scope(required_scope: str):
 
 
 def _rate_limit_key(request: Request) -> str:
+    """Bucket by validated API key, otherwise by client IP.
+
+    Unrecognised bearer tokens must never mint their own bucket, or an
+    attacker could rotate fake tokens to bypass the limit.
+    """
     settings = get_settings()
     if settings.auth_enabled:
         auth = request.headers.get("Authorization", "")
         if auth.startswith("Bearer "):
-            return auth.removeprefix("Bearer ")
-        return "unknown"
+            token = auth.removeprefix("Bearer ")
+            if token in settings.api_keys:
+                return f"key:{token}"
     return get_remote_address(request)
 
 
