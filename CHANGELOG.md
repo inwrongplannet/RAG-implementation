@@ -7,6 +7,10 @@
   anyone who can reach the API can query, ingest, delete and read chat history by guessing a
   `session_id`. Enabling and hardening auth (default-on, per-user sessions) is planned later.
 
+- **Known issue / future scope:** Docker image builds are heavy and unverified end to end
+  (full CUDA torch stack from `requirements.txt`; container ingest-to-API FAISS reload
+  untested; planned CPU-only torch fix). FAISS locking covers only one host's shared volume.
+
 ## v1.0.0 (2026-07-07)
 
 Initial public release of RAG Framework — a distributable, bring-your-own-backend
