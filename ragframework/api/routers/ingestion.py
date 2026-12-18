@@ -42,7 +42,9 @@ def upload_document(
         record_error("ingestion", "invalid_file_type")
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
 
-    content = file.file.read()
+    # Read at most limit+1 bytes so an oversize upload is rejected without
+    # buffering the whole body in memory.
+    content = file.file.read(settings.max_upload_size_bytes + 1)
 
     if len(content) > settings.max_upload_size_bytes:
         record_error("ingestion", "file_too_large")
@@ -62,9 +64,9 @@ def upload_document(
     request_id = request_id_var.get()
 
     os.makedirs(settings.object_storage_path, exist_ok=True)
-    storage_path = os.path.join(
-        settings.object_storage_path, f"{job_id}_{file.filename}",
-    )
+    # Client filename is untrusted: store under the job id only. The original
+    # name is still passed on as the document's display/source name.
+    storage_path = os.path.join(settings.object_storage_path, f"{job_id}.pdf")
     with open(storage_path, "wb") as f:
         f.write(content)
 

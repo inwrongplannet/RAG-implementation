@@ -150,11 +150,15 @@ def _generation_stream(
     generation_latency = time.monotonic() - t0
     answer_text = "".join(answer_parts)
 
-    cache.set(
-        cache_key,
-        json.dumps({"answer": answer_text, "sources": sources}),
-        ttl_seconds=settings.query_cache_ttl,
-    )
+    try:
+        cache.set(
+            cache_key,
+            json.dumps({"answer": answer_text, "sources": sources}),
+            ttl_seconds=settings.query_cache_ttl,
+        )
+    except Exception:
+        logger.exception("Query cache write failed", extra={"query_hash": qhash})
+        record_error("generation", "cache_write_failure")
 
     model_name = getattr(llm, "model", "unknown")
     logger.info(

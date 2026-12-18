@@ -135,3 +135,32 @@ class TestAuthIngestion:
         )
         assert r1.status_code == 200
         assert r2.status_code == 200
+
+
+def test_upload_filename_with_slash_does_not_500(monkeypatch, tmp_path):
+    monkeypatch.setenv("OBJECT_STORAGE_PATH", str(tmp_path))
+    from ragframework.config import get_settings
+    get_settings.cache_clear()
+    client = _make_app(monkeypatch, tmp_path)
+    r = client.post(
+        "/v1/documents",
+        files={"file": ("a/b/evil.pdf", _pdf_bytes(), "application/pdf")},
+        headers={"Authorization": "Bearer sk-ingest-key"},
+    )
+    assert r.status_code != 500, r.text
+    get_settings.cache_clear()
+
+
+def test_upload_oversize_rejected(monkeypatch, tmp_path):
+    monkeypatch.setenv("OBJECT_STORAGE_PATH", str(tmp_path))
+    monkeypatch.setenv("MAX_UPLOAD_SIZE_BYTES", "100")
+    from ragframework.config import get_settings
+    get_settings.cache_clear()
+    client = _make_app(monkeypatch, tmp_path)
+    r = client.post(
+        "/v1/documents",
+        files={"file": ("big.pdf", b"%PDF" + b"x" * 5000, "application/pdf")},
+        headers={"Authorization": "Bearer sk-ingest-key"},
+    )
+    assert r.status_code == 413
+    get_settings.cache_clear()

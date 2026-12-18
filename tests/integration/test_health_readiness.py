@@ -74,7 +74,7 @@ class TestReadyLlmProbe:
         client = self._client_with_llm(mock_connectors, monkeypatch, Bad())
         r = client.get("/v1/ready")
         assert r.status_code == 503
-        assert "API key" in r.json()["detail"]
+        assert "API key" not in r.json()["detail"]  # exception text is not echoed
 
     def test_probe_success(self, mock_connectors, monkeypatch):
         class Good:
