@@ -82,9 +82,21 @@ class RetryableChatModel(BaseChatModel):
     instead of a slow, ultimately failed retry cycle.
     """
 
-    def __init__(self, inner: BaseChatModel, **kwargs):
+    def __init__(self, inner: BaseChatModel, probe_fn=None, **kwargs):
         super().__init__(**kwargs)
         self._inner = inner
+        self._probe_fn = probe_fn
+
+    def probe(self) -> bool:
+        """Run the provider's cheap connectivity check, if it has one.
+
+        Returns ``True`` if a check ran and passed, ``False`` if the provider
+        offers no cheap check (nothing was probed). Raises if the check fails.
+        """
+        if self._probe_fn is None:
+            return False
+        self._probe_fn()
+        return True
 
     @property
     def _llm_type(self) -> str:

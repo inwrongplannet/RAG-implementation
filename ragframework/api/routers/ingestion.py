@@ -118,7 +118,18 @@ def upload_document(
             if span is not None and tracer:
                 span.set_attribute("source", file.filename)
                 span.set_attribute("request_id", request_id)
-            docs = load_and_extract_text_from_pdfs([storage_path])
+            try:
+                docs = load_and_extract_text_from_pdfs([storage_path], raise_on_error=True)
+            except Exception as exc:
+                record_error("ingestion", "unreadable_pdf")
+                raise HTTPException(
+                    status_code=400, detail=f"Could not read PDF: {exc}",
+                ) from exc
+            if not docs:
+                record_error("ingestion", "empty_pdf")
+                raise HTTPException(
+                    status_code=400, detail="No text could be extracted from the PDF",
+                )
 
         ctx = tracer.start_as_current_span("chunk") if tracer else nullcontext()
         with ctx as span:

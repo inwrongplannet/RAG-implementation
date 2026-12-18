@@ -39,7 +39,7 @@ cp .env.example .env
 
 # Edit .env and set your Gemini API key:
 # LLM_CONFIG__API_KEY=your-gemini-key
-# LLM_CONFIG__MODEL=gemini-1.5-flash
+# LLM_CONFIG__MODEL=gemini-3.5-flash-lite
 ```
 
 Next, follow the instructions for either **[Native Setup](#detailed-setup-instructions-native)** or **[Docker Setup](#docker-setup)**.
@@ -120,7 +120,7 @@ All configuration is via environment variables or a `.env` file in the root dire
 | `VECTOR_STORE_TIMEOUT_SECONDS` | `30.0` | Timeout for vector store operations |
 | `LLM_PROVIDER` | `google_genai` | LLM provider (`google_genai` only in this release) |
 | `LLM_CONFIG__API_KEY` | — | **Required.** Your Google Gemini API key |
-| `LLM_CONFIG__MODEL` | `gemini-3.1-flash-lite` | Gemini model name |
+| `LLM_CONFIG__MODEL` | `gemini-3.5-flash-lite` | Gemini model name |
 | `LLM_TIMEOUT_SECONDS` | `30.0` | Timeout for LLM calls |
 
 ### Chunking & retrieval
@@ -178,7 +178,7 @@ All endpoints are served from `http://localhost:8000`.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/v1/health` | Liveness probe — always returns `{"status": "ok"}` |
-| `GET` | `/v1/ready` | Readiness probe — tests vector store + LLM connectivity |
+| `GET` | `/v1/ready` | Readiness probe — checks the vector store and probes the Gemini API (a free model-metadata lookup, no generation) |
 | `GET` | `/v1/config` | Returns active `vector_store`, `llm_provider`, `auth_enabled` |
 | `POST` | `/v1/query` | RAG query — accepts `{"query": "...", "top_k": 5, "session_id": "..."}`, returns SSE stream |
 | `POST` | `/v1/documents` | Upload a PDF for ingestion (multipart form) |

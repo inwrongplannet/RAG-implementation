@@ -1,4 +1,5 @@
 import logging
+import time
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
@@ -16,6 +17,20 @@ from ragframework.vectorstores.registry import get_vector_store
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["health"])
+
+
+_PROBE_TTL_SECONDS = 60.0
+_probe_state: dict = {"at": 0.0, "ran": False}
+
+
+def _probe_llm_cached(probe) -> bool:
+    """Run the LLM probe, reusing a recent success to avoid hammering the API."""
+    now = time.monotonic()
+    if _probe_state["ran"] and now - _probe_state["at"] < _PROBE_TTL_SECONDS:
+        return True
+    ran = bool(probe())
+    _probe_state.update(at=now, ran=ran)
+    return ran
 
 
 @router.get("/v1/health", response_model=HealthResponse)
@@ -56,8 +71,12 @@ def ready(settings: Settings = Depends(get_settings)):
             status_code=503,
         )
 
+    llm_detail: str | None = None
     try:
-        get_llm(settings)
+        llm = get_llm(settings)
+        probe = getattr(llm, "probe", None)
+        if not (callable(probe) and _probe_llm_cached(probe)):
+            llm_detail = "client configured; connectivity not probed"
     except Exception as exc:
         logger.warning("Readiness check failed: LLM unavailable", extra={"error": str(exc)})
         return JSONResponse(
@@ -76,7 +95,7 @@ def ready(settings: Settings = Depends(get_settings)):
     return ReadyResponse(
         status="ok",
         vector_store=ComponentHealthResponse(status="ok"),
-        llm=ComponentHealthResponse(status="ok"),
+        llm=ComponentHealthResponse(status="ok", detail=llm_detail),
     )
 
 

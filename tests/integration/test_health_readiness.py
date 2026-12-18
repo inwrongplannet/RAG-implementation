@@ -52,3 +52,35 @@ class TestReady:
         assert response.status_code == 503
         data = response.json()
         assert "LLM" in data.get("detail", "")
+
+
+class TestReadyLlmProbe:
+    def _client_with_llm(self, mock_connectors, monkeypatch, llm):
+        import ragframework.api.routers.health as health
+        monkeypatch.setattr(health, "get_llm", lambda s: llm)
+        monkeypatch.setattr(health, "_probe_state", {"at": 0.0, "ran": False})
+        from ragframework.api.main import create_app
+        return TestClient(create_app())
+
+    def test_unprobed_llm_is_reported_honestly(self, mock_connectors, monkeypatch):
+        client = self._client_with_llm(mock_connectors, monkeypatch, object())
+        data = client.get("/v1/ready").json()
+        assert "not probed" in data["llm"]["detail"]
+
+    def test_probe_failure_gives_503(self, mock_connectors, monkeypatch):
+        class Bad:
+            def probe(self):
+                raise RuntimeError("API key not valid")
+        client = self._client_with_llm(mock_connectors, monkeypatch, Bad())
+        r = client.get("/v1/ready")
+        assert r.status_code == 503
+        assert "API key" in r.json()["detail"]
+
+    def test_probe_success(self, mock_connectors, monkeypatch):
+        class Good:
+            def probe(self):
+                return True
+        client = self._client_with_llm(mock_connectors, monkeypatch, Good())
+        r = client.get("/v1/ready")
+        assert r.status_code == 200
+        assert r.json()["llm"].get("detail") is None
