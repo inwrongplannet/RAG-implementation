@@ -1,4 +1,5 @@
 import logging
+import re
 import uuid
 from contextlib import asynccontextmanager
 
@@ -105,6 +106,9 @@ def _warm_models(settings: Settings) -> None:
         object.__setattr__(settings, "vector_store_config", original_config)
 
 
+_VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._\-]{1,128}")
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
 
@@ -127,7 +131,9 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):
-        req_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        req_id = request.headers.get("X-Request-ID", "")
+        if not _VALID_REQUEST_ID.fullmatch(req_id):
+            req_id = str(uuid.uuid4())
         token = request_id_var.set(req_id)
         try:
             from opentelemetry import trace as otel_trace

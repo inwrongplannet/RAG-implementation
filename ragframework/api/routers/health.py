@@ -61,10 +61,10 @@ def ready(settings: Settings = Depends(get_settings)):
         return JSONResponse(
             content=ReadyResponse(
                 status="not_ready",
-                detail=f"vector store error: {exc}",
+                detail="vector store error",
                 vector_store=ComponentHealthResponse(
                     status="not_ready",
-                    detail=f"vector store error: {exc}",
+                    detail="vector store error",
                 ),
                 llm=ComponentHealthResponse(status="ok"),
             ).model_dump(),
@@ -82,11 +82,11 @@ def ready(settings: Settings = Depends(get_settings)):
         return JSONResponse(
             content=ReadyResponse(
                 status="not_ready",
-                detail=f"LLM unavailable: {exc}",
+                detail="LLM unavailable",
                 vector_store=ComponentHealthResponse(status="ok"),
                 llm=ComponentHealthResponse(
                     status="not_ready",
-                    detail=f"LLM unavailable: {exc}",
+                    detail="LLM unavailable",
                 ),
             ).model_dump(),
             status_code=503,

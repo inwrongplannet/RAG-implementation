@@ -5,8 +5,8 @@
 **Bring-your-own-vector-store, bring-your-own-LLM — RAG orchestration you deploy yourself.**
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python)](https://www.python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi)](https://fastapi.tiangolo.com)
-[![LangChain](https://img.shields.io/badge/LangChain-0.3-0E7C86?style=flat-square)](https://www.langchain.com)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=flat-square&logo=fastapi)](https://fastapi.tiangolo.com)
+[![LangChain](https://img.shields.io/badge/LangChain-0.3%2B-0E7C86?style=flat-square)](https://www.langchain.com)
 [![FAISS](https://img.shields.io/badge/FAISS-Vector%20Store-2B6CB0?style=flat-square)](https://github.com/facebookresearch/faiss)
 [![Gemini](https://img.shields.io/badge/Gemini-LLM-4285F4?style=flat-square&logo=google)](https://ai.google.dev)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
@@ -80,7 +80,7 @@ The frontend is a React Single Page Application (SPA) built with Vite and TypeSc
 # 1. Open a new terminal and navigate to the frontend directory
 cd frontend
 
-# 2. Install Node dependencies (requires Node.js 18+)
+# 2. Install Node dependencies (requires Node.js 20.19+ (or 22+))
 npm install
 
 # 3. Start the Vite development server
@@ -116,12 +116,12 @@ All configuration is via environment variables or a `.env` file in the root dire
 |---|---|---|
 | `VECTOR_STORE` | `faiss` | Vector store backend (`faiss` only in this release) |
 | `VECTOR_STORE_CONFIG__INDEX_PATH` | `index_store/faiss_index` | FAISS index on-disk path |
-| `VECTOR_STORE_CONFIG__MODEL_NAME` | `sentence-transformers/all-MiniLM-L6-v2` | Embedding model for FAISS |
 | `VECTOR_STORE_TIMEOUT_SECONDS` | `30.0` | Timeout for vector store operations |
 | `LLM_PROVIDER` | `google_genai` | LLM provider (`google_genai` only in this release) |
 | `LLM_CONFIG__API_KEY` | — | **Required.** Your Google Gemini API key |
 | `LLM_CONFIG__MODEL` | `gemini-3.5-flash-lite` | Gemini model name |
 | `LLM_TIMEOUT_SECONDS` | `30.0` | Timeout for LLM calls |
+| `MAX_TOKENS_PER_REQUEST` | `4000` | Upper bound on tokens per request |
 
 ### Chunking & retrieval
 
@@ -130,7 +130,7 @@ All configuration is via environment variables or a `.env` file in the root dire
 | `CHUNK_SIZE` | `1000` | Characters per chunk |
 | `CHUNK_OVERLAP` | `100` | Overlap between chunks |
 | `TOP_K` | `5` | Documents retrieved per query |
-| `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Embedding model for vector search |
+| `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Embedding model used for ingestion and search (set this one; `VECTOR_STORE_CONFIG__MODEL_NAME` is not a supported override) |
 
 ### Caching & memory
 
@@ -157,6 +157,7 @@ All configuration is via environment variables or a `.env` file in the root dire
 | `ASYNC_INGESTION` | `false` | Enable async ingestion via RQ (requires Redis) |
 | `OBJECT_STORAGE_PATH` | `uploads/` | Directory for uploaded files |
 | `MAX_UPLOAD_SIZE_BYTES` | `50000000` | Maximum upload file size (50 MB) |
+| `OBJECT_STORAGE_TIMEOUT_SECONDS` | `30.0` | Timeout for Redis/object-storage calls during ingestion |
 
 ### Observability
 
@@ -164,6 +165,8 @@ All configuration is via environment variables or a `.env` file in the root dire
 |---|---|---|
 | `LOG_LEVEL` | `INFO` | Logging level |
 | `LOG_RAW_QUERIES` | `false` | Log full query text |
+| `OTEL_EXPORTER_ENDPOINT` | — | OTLP gRPC endpoint for traces (optional) |
+| `RAG_TRACING_PROVIDER` | `none` | `none`, `langsmith` or `langfuse` |
 
 ### CORS
 
