@@ -41,8 +41,7 @@ RAG orchestration framework with FAISS and Google Gemini as the shipped connecto
 
 - **FAISS `allow_dangerous_deserialization=True`** — FAISS uses pickle for
   index persistence; there is no safe-load path for indexes saved by a prior
-  session. This is documented in the per-connector guide and is a property of
-  the FAISS connector, not the framework. Networked vector stores (pgvector,
+  session. This is a property of the FAISS connector, not the framework. Networked vector stores (pgvector,
   Qdrant, etc.) do not share this risk.
 - **FAISS `delete()` is O(n)** — deleting a document rebuilds the entire index
   from remaining documents. This is a known FAISS tradeoff; a networked vector

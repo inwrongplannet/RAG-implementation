@@ -55,10 +55,9 @@ and registering it** — no core code changes.
 
    Users will install with `pip install ragframework[my-store]`.
 
-4. **Document it** — create a per-connector guide in `docs/connectors/my-store.md`
-   following the template structure used by `docs/connectors/faiss-gemini.md`:
-   connector selection env vars → connector-specific config fields → known
-   limitations → worked example.
+4. **Document it** — add a section to the README (and `docker/README.md` if relevant)
+   covering the connector selection env vars, connector-specific config fields,
+   known limitations, and a worked example.
 
 ### Adding an LLM provider
 

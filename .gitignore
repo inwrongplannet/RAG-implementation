@@ -10,3 +10,5 @@ dist/
 *.egg-info/
 build/
 uploads/
+nohup.out
+uvicorn.log
