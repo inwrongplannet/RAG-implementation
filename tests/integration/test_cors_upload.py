@@ -125,3 +125,20 @@ class TestUploadValidation:
         )
         files_after = list(storage.iterdir())
         assert len(files_after) == 0, "Temp file should be cleaned up after sync ingestion"
+
+    def test_corrupt_pdf_rejected_with_400(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("ASYNC_INGESTION", "false")
+        monkeypatch.setenv("AUTH_ENABLED", "false")
+        monkeypatch.setenv("CACHE_BACKEND", "memory")
+        monkeypatch.setenv("MEMORY_BACKEND", "memory")
+        storage = tmp_path / "uploads"
+        storage.mkdir()
+        monkeypatch.setenv("OBJECT_STORAGE_PATH", str(storage))
+        from ragframework.api.main import create_app
+        client = TestClient(create_app())
+        response = client.post(
+            "/v1/documents",
+            files={"file": ("bad.pdf", b"%PDF-1.4 garbage not a pdf", "application/pdf")},
+        )
+        assert response.status_code == 400
+        assert list(storage.iterdir()) == [], "Temp file should be cleaned up on failure"

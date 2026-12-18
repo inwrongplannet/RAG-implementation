@@ -157,3 +157,22 @@ def _make_minimal_pdf(page_count: int) -> bytes:
         pdf.add_page()
         pdf.cell(text="x")
     return pdf.output(dest="S").encode("latin-1") if isinstance(pdf.output(dest="S"), str) else bytes(pdf.output(dest="S"))  # noqa: E501
+
+
+class TestSourceAndErrorHandling:
+    def test_source_overwritten_with_filename(self):
+        """Loader-provided temp paths must not leak into stored metadata."""
+        cache = MagicMock(get=MagicMock(return_value=None), set=MagicMock())
+        vs = MagicMock()
+        chunks = [Document(page_content="x", metadata={"source": "/tmp/uploads/abc_r.pdf"})]
+        embed_and_index_chunks(chunks, MagicMock(), cache, vs, "r.pdf")
+        assert chunks[0].metadata["source"] == "r.pdf"
+        metadatas = vs.add_embedded_documents.call_args[0][1]
+        assert metadatas[0]["source"] == "r.pdf"
+
+    def test_raise_on_error_propagates(self, tmp_path):
+        bad = tmp_path / "bad.pdf"
+        bad.write_bytes(b"%PDF-garbage")
+        assert load_and_extract_text_from_pdfs([str(bad)]) == []
+        with pytest.raises(ValueError):
+            load_and_extract_text_from_pdfs([str(bad)], raise_on_error=True)

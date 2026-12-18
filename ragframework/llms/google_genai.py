@@ -21,7 +21,7 @@ class GoogleGenAIProvider(BaseLLMProvider):
     @classmethod
     def from_config(cls, config: dict) -> BaseChatModel:
         api_key = config.get("api_key")
-        model = config.get("model", "gemini-2.0-flash-lite")
+        model = config.get("model", "gemini-3.5-flash-lite")
         timeout = config.get("timeout")
         if not api_key:
             raise ValueError(
@@ -32,4 +32,13 @@ class GoogleGenAIProvider(BaseLLMProvider):
         if timeout is not None:
             kwargs["timeout"] = timeout
         raw = ChatGoogleGenerativeAI(**kwargs)
-        return RetryableChatModel(raw)
+
+        def _probe() -> None:
+            # models.get is a metadata call: it validates the API key and the
+            # model name without generating (or billing) any tokens.
+            from google import genai
+
+            client = genai.Client(api_key=api_key)
+            client.models.get(model=model)
+
+        return RetryableChatModel(raw, probe_fn=_probe)

@@ -1,5 +1,8 @@
 import logging
 import os
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
@@ -32,6 +35,44 @@ class FaissStore(BaseVectorStore):
         self._index_path = index_path
         self._embedding = embedding_model
         self._store: FAISS | None = None
+        self._loaded_sig: tuple | None = None
+        self._lock = threading.RLock()
+
+    def _signature(self) -> tuple | None:
+        """Cheap fingerprint of the on-disk index (mtime+size of its files)."""
+        sig = []
+        for name in ("index.faiss", "index.pkl"):
+            try:
+                st = os.stat(os.path.join(self._index_path, name))
+            except OSError:
+                return None
+            sig.append((st.st_mtime_ns, st.st_size))
+        return tuple(sig)
+
+    def _refresh(self) -> None:
+        """Reload from disk if another process (e.g. the ingestion worker) changed it."""
+        if self._signature() != self._loaded_sig:
+            self._load_or_init()
+
+    @contextmanager
+    def _write_guard(self) -> Iterator[None]:
+        """Serialise read-modify-write cycles across threads and processes."""
+        with self._lock:
+            lock_path = self._index_path.rstrip("/\\") + ".lock"
+            os.makedirs(os.path.dirname(lock_path) or ".", exist_ok=True)
+            with open(lock_path, "a+") as fh:
+                try:
+                    import fcntl
+                except ImportError:  # non-POSIX: in-process lock only
+                    fcntl = None
+                if fcntl is not None:
+                    fcntl.flock(fh, fcntl.LOCK_EX)
+                try:
+                    self._refresh()
+                    yield
+                finally:
+                    if fcntl is not None:
+                        fcntl.flock(fh, fcntl.LOCK_UN)
 
     @classmethod
     def from_config(cls, config: dict) -> "FaissStore":
@@ -48,12 +89,12 @@ class FaissStore(BaseVectorStore):
         if not documents:
             return []
 
-        if self._store is None:
-            self._store = FAISS.from_documents(documents, self._embedding)
-        else:
-            self._store.add_documents(documents)
-
-        self._persist()
+        with self._write_guard():
+            if self._store is None:
+                self._store = FAISS.from_documents(documents, self._embedding)
+            else:
+                self._store.add_documents(documents)
+            self._persist()
         ids = [doc.metadata.get("id", "") for doc in documents]
         logger.info(
             "Added %d documents to FAISS index at %s",
@@ -73,19 +114,19 @@ class FaissStore(BaseVectorStore):
         texts = [t for t, _ in text_embeddings]
         vectors = [v for _, v in text_embeddings]
 
-        if self._store is None:
-            self._store = FAISS.from_embeddings(
-                list(zip(texts, vectors)),
-                self._embedding,
-                metadatas=metadatas,
-            )
-        else:
-            self._store.add_embeddings(
-                list(zip(texts, vectors)),
-                metadatas=metadatas,
-            )
-
-        self._persist()
+        with self._write_guard():
+            if self._store is None:
+                self._store = FAISS.from_embeddings(
+                    list(zip(texts, vectors)),
+                    self._embedding,
+                    metadatas=metadatas,
+                )
+            else:
+                self._store.add_embeddings(
+                    list(zip(texts, vectors)),
+                    metadatas=metadatas,
+                )
+            self._persist()
         ids = [m.get("id", "") for m in metadatas]
         logger.info(
             "Added %d embedded documents to FAISS index at %s",
@@ -95,12 +136,20 @@ class FaissStore(BaseVectorStore):
         return ids
 
     def similarity_search(self, query: str, k: int = 5) -> list[Document]:
+        with self._lock:
+            self._refresh()
         if self._store is None:
             return []
         return self._store.similarity_search(query, k=k)
 
     def delete(self, ids: list[str]) -> None:
-        if self._store is None or not ids:
+        if not ids:
+            return
+        with self._write_guard():
+            self._delete_locked(ids)
+
+    def _delete_locked(self, ids: list[str]) -> None:
+        if self._store is None:
             return
 
         id_set = set(ids)
@@ -123,6 +172,7 @@ class FaissStore(BaseVectorStore):
             if os.path.exists(self._index_path):
                 import shutil
                 shutil.rmtree(self._index_path)
+            self._loaded_sig = None
             logger.info("Deleted all documents — index cleared")
             return
 
@@ -137,6 +187,8 @@ class FaissStore(BaseVectorStore):
         )
 
     def list_documents(self) -> dict[str, int]:
+        with self._lock:
+            self._refresh()
         if self._store is None:
             return {}
         counts: dict[str, int] = {}
@@ -166,9 +218,11 @@ class FaissStore(BaseVectorStore):
                 self._embedding,
                 allow_dangerous_deserialization=True,
             )
+            self._loaded_sig = self._signature()
             logger.info("Loaded existing FAISS index from %s", self._index_path)
         else:
             self._store = None
+            self._loaded_sig = None
             logger.info("No existing index at %s – will create on first add", self._index_path)
 
     def _persist(self) -> None:
@@ -176,3 +230,4 @@ class FaissStore(BaseVectorStore):
             parent = os.path.dirname(self._index_path) or "."
             os.makedirs(parent, exist_ok=True)
             self._store.save_local(self._index_path)
+            self._loaded_sig = self._signature()

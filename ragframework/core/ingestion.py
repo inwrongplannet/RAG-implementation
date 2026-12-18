@@ -52,7 +52,12 @@ def _validate_pdf_safety(file_path: str) -> None:
         )
 
 
-def load_and_extract_text_from_pdfs(pdf_file_paths):
+def load_and_extract_text_from_pdfs(pdf_file_paths, raise_on_error: bool = False):
+    """Extract documents from PDFs.
+
+    By default per-file failures are logged and skipped (batch use). With
+    ``raise_on_error=True`` the first failure is re-raised.
+    """
     extracted_docs = []
     if not pdf_file_paths:
         logger.warning("No PDF file paths provided.")
@@ -76,6 +81,8 @@ def load_and_extract_text_from_pdfs(pdf_file_paths):
                 "Failed to process PDF %s: %s", pdf_path, e,
                 extra={"file": os.path.basename(pdf_path), "error": str(e)},
             )
+            if raise_on_error:
+                raise
     return extracted_docs
 
 
@@ -101,8 +108,9 @@ def embed_and_index_chunks(chunks, settings, cache, vector_store, source_filenam
     for chunk in chunks:
         if "id" not in chunk.metadata:
             chunk.metadata["id"] = str(uuid.uuid4())
-        if "source" not in chunk.metadata:
-            chunk.metadata["source"] = source_filename
+        # Always overwrite: loaders set ``source`` to the (temporary) upload path,
+        # which must not leak into document lists / query responses.
+        chunk.metadata["source"] = source_filename
 
         ck = _embedding_cache_key(chunk.page_content, settings.embedding_model)
         cached = cache.get(ck)
