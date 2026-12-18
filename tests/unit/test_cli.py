@@ -3,6 +3,7 @@ import pytest
 
 from ragframework import cli
 from ragframework.cli import build_parser
+from ragframework.core.generation import build_rag_chain as _real_build_chain
 
 
 class TestCLIParser:
@@ -139,6 +140,22 @@ class TestQueryCommand:
         assert rc == 0
         assert "Mock answer response" in out
         assert "[1] a.pdf, page 3" in out
+
+    def test_real_chain_streams_and_stores_history(self, env, monkeypatch, capsys):
+        from langchain_core.documents import Document
+        from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+        import ragframework.memory as memory
+        monkeypatch.setattr(
+            "ragframework.core.generation.build_rag_chain", _real_build_chain)
+        llm = FakeListChatModel(responses=["Real chain ok"])
+        monkeypatch.setattr(cli, "_get_llm", lambda s: llm)
+        monkeypatch.setattr(memory, "_memory_instance", None)
+        env.add_documents([Document(page_content="ctx", metadata={"id": "1", "source": "a.pdf"})])
+        assert cli.main(["query", "hi?", "--session-id", "sess"]) == 0
+        assert "Real chain ok" in capsys.readouterr().out
+        from ragframework.config import Settings
+        assert len(memory.get_memory(Settings()).get_history("sess").messages) == 2
 
     def test_empty_index_fails(self, env, capsys):
         assert cli.main(["query", "hello?"]) == 1
