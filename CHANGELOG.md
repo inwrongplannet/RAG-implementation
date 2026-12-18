@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **CLI:** implemented `ragframework index`, `query`, `clear` and `info` (previously stubs).
+- **Known limitation / TODO:** API auth is off by default (`AUTH_ENABLED=false`); without it
+  anyone who can reach the API can query, ingest, delete and read chat history by guessing a
+  `session_id`. Enabling and hardening auth (default-on, per-user sessions) is planned later.
+
 ## v1.0.0 (2026-07-07)
 
 Initial public release of RAG Framework — a distributable, bring-your-own-backend

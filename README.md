@@ -199,6 +199,30 @@ data: {"type": "token", "content": " and continues."}
 data: {"type": "metadata", "sources": [...], "cached": false}
 ```
 
+## CLI
+
+The `ragframework` console script (installed with the package) works against the
+same configuration (`.env` / environment variables) and the same ingestion and
+query code as the API.
+
+| Command | Description |
+|---|---|
+| `ragframework index PATH...` | Index PDF files and/or directories of PDFs (non-recursive). Prints per-file chunk counts; exits non-zero if any file fails (corrupt, empty or missing). Options: `--chunk-size`, `--chunk-overlap` (default to `CHUNK_SIZE` / `CHUNK_OVERLAP`). The file name is stored as the document `source`. |
+| `ragframework query "QUESTION"` | Retrieve and stream the answer to stdout, then print the sources. Options: `--top-k` (default `TOP_K`), `--session-id` (conversation memory; default a fresh id). Needs `LLM_CONFIG__API_KEY`. |
+| `ragframework clear [--yes]` | Remove **all** documents from the index. Prompts for confirmation; refuses to run non-interactively without `--yes`. |
+| `ragframework info` | Show vector store, index path, LLM provider/model, embedding model, document/chunk counts, and whether auth / async ingestion are enabled. Never prints secrets. |
+| `ragframework serve` / `worker` | Start the API server / the RQ ingestion worker. |
+
+```bash
+ragframework index docs/ extra/paper.pdf
+ragframework query "What does the paper conclude?" --top-k 3
+ragframework info
+ragframework clear --yes
+```
+
+`index` always ingests synchronously in the CLI process (even with
+`ASYNC_INGESTION=true`). Logs go to stderr so stdout stays clean for results.
+
 ## Adding a connector
 
 This framework ships with **FAISS** (vector store) and **Google Gemini** (LLM).
@@ -209,6 +233,15 @@ Adding a new backend requires writing exactly one class and registering it:
 3. Add vendor dependencies as an extras group in `pyproject.toml`
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full walkthrough.
+
+## Known limitations / TODO
+
+- **API authentication is OFF by default** (`AUTH_ENABLED=false`). With auth off, anyone
+  who can reach the API can query, ingest, delete documents, and read any chat history by
+  guessing a `session_id`. Do not expose the API to untrusted networks as shipped.
+  Enabling and hardening auth (on by default, per-user sessions) is planned for a later
+  release. Until then, turn on `AUTH_ENABLED` and set `API_KEYS`, or restrict access at
+  the network / reverse-proxy layer.
 
 ## License
 
