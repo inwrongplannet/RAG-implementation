@@ -17,7 +17,6 @@ classifiers = [
 
 dependencies = [
     "langchain>=0.3.18",
-    "langchain-classic>=0.0.10",
     "langchain-community>=0.3.18",
     "langchain-google-genai>=2.1.0",
     "google-api-core>=2.0.0",

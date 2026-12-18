@@ -1,19 +1,41 @@
 import threading
 
-from langchain_core.chat_history import BaseChatMessageHistory, InMemoryChatMessageHistory
+from langchain_core.chat_history import BaseChatMessageHistory
+from langchain_core.messages import BaseMessage
 
 from ragframework.memory.base import BaseSessionMemory
 
 
+class _InMemoryChatMessageHistory(BaseChatMessageHistory):
+    """Thread-safe list-backed history (langchain_core's own is deprecated)."""
+
+    def __init__(self):
+        self._messages: list[BaseMessage] = []
+        self._lock = threading.Lock()
+
+    @property
+    def messages(self) -> list[BaseMessage]:
+        with self._lock:
+            return list(self._messages)
+
+    def add_message(self, message: BaseMessage) -> None:
+        with self._lock:
+            self._messages.append(message)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._messages.clear()
+
+
 class InMemorySessionMemory(BaseSessionMemory):
     def __init__(self):
-        self._stores: dict[str, InMemoryChatMessageHistory] = {}
+        self._stores: dict[str, _InMemoryChatMessageHistory] = {}
         self._lock = threading.Lock()
 
     def get_history(self, session_id: str) -> BaseChatMessageHistory:
         with self._lock:
             if session_id not in self._stores:
-                self._stores[session_id] = InMemoryChatMessageHistory()
+                self._stores[session_id] = _InMemoryChatMessageHistory()
             return self._stores[session_id]
 
     def clear(self, session_id: str) -> None:
