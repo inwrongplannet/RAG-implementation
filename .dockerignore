@@ -1,0 +1,40 @@
+# VCS / CI
+.git
+.github
+.claude
+
+# Python envs and caches
+.venv
+venv
+env
+__pycache__
+*.py[cod]
+*.egg-info
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.pyright
+
+# Node: never let host node_modules/dist overwrite the image's
+node_modules
+**/node_modules
+frontend/dist
+dist
+build
+frontend/.vite
+frontend/*.tsbuildinfo
+
+# Runtime data and secrets
+.env
+.env.*
+!.env.example
+index_store
+uploads
+data
+*.log
+nohup.out
+
+# Not needed in images
+tests
+docs
+*.md
