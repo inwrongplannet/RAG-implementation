@@ -111,8 +111,11 @@ class MockVectorStore:
         return list(self._docs.values())[:k]
 
     def delete(self, ids):
-        for doc_id in ids:
-            self._docs.pop(doc_id, None)
+        # Like the real stores / DELETE /v1/documents/{id}: match chunk id or source.
+        id_set = set(ids)
+        for doc_id, doc in list(self._docs.items()):
+            if doc_id in id_set or doc.metadata.get("source") in id_set:
+                del self._docs[doc_id]
 
     def list_documents(self) -> dict[str, int]:
         counts: dict[str, int] = {}
