@@ -426,6 +426,42 @@ class TestAsyncIngestion:
         response = client.get("/v1/documents/nonexistent-job-id")
         assert response.status_code == 404
 
+    def test_failed_job_error_hides_traceback(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("ASYNC_INGESTION", "true")
+        monkeypatch.setenv("AUTH_ENABLED", "false")
+        monkeypatch.setenv("CACHE_BACKEND", "memory")
+        monkeypatch.setenv("MEMORY_BACKEND", "memory")
+        monkeypatch.setenv("REDIS_URL", REDIS_TEST_URL)
+        storage = tmp_path / "uploads"
+        storage.mkdir()
+        monkeypatch.setenv("OBJECT_STORAGE_PATH", str(storage))
+
+        client = TestClient(create_app())
+        job_id = client.post(
+            "/v1/documents",
+            files={"file": ("test.pdf", _make_pdf_bytes(), "application/pdf")},
+        ).json()["job_id"]
+
+        from rq.job import Job
+
+        redis_client = _redis_client()
+        job = Job.fetch(job_id, connection=redis_client)
+        job._status = "failed"
+        job._exc_info = (
+            "Traceback (most recent call last):\n"
+            '  File "/app/ragframework/workers/ingestion_worker.py", line 45, in run\n'
+            "    raise RuntimeError('boom')\n"
+            "RuntimeError: PDF could not be parsed\n"
+        )
+        job.save()
+
+        data = client.get(f"/v1/documents/{job_id}").json()
+        assert data["status"] == "failed"
+        assert data["error"] == "RuntimeError: PDF could not be parsed"
+        assert "Traceback" not in data["error"]
+        assert "/app/" not in data["error"]
+        assert "\n" not in data["error"]
+
 
 # ===================================================================
 # 10. End-to-end: sync ingestion

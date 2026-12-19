@@ -6,6 +6,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
+# Install CPU-only torch first: requirements.txt (via sentence-transformers) would
+# otherwise pull the full CUDA stack (~9 GB images, 45+ min builds). Keep the version
+# in line with what sentence-transformers resolves; pip then sees it as satisfied.
+RUN pip install --no-cache-dir torch==2.12.1 --index-url https://download.pytorch.org/whl/cpu
+
 COPY requirements.txt .
 ARG PIP_EXTRA_INDEX_URL=
 RUN pip install --no-cache-dir -r requirements.txt $([ -n "$PIP_EXTRA_INDEX_URL" ] && echo "--extra-index-url $PIP_EXTRA_INDEX_URL")

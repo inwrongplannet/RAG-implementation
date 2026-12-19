@@ -243,12 +243,6 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full walkthrough.
   release. Until then, turn on `AUTH_ENABLED` and set `API_KEYS`, or restrict access at
   the network / reverse-proxy layer.
 
-- **Docker builds are heavy and unverified end to end (future scope).** The `api` and
-  `worker` images pull the full CUDA torch stack via `requirements.txt` (several GB; one
-  build ran 45+ minutes without finishing), and the worker-ingest to API FAISS reload path
-  has not been tested in containers. Planned fix: install CPU-only torch
-  (`--index-url https://download.pytorch.org/whl/cpu`) in `docker/Dockerfile.api` and
-  `docker/Dockerfile.worker`, then re-run the compose smoke test.
 - **FAISS file locking is single-host only.** The lock covers replicas sharing one volume
   on one host; multi-host replicas need a networked vector store (e.g. pgvector or Qdrant).
 
