@@ -190,6 +190,15 @@ def list_documents(
     return DocumentListResponse(documents=documents)
 
 
+def _summarize_job_error(exc_info: str | None) -> str:
+    """Return only the final exception line of an RQ traceback.
+
+    The full traceback (with internal file paths) stays in the worker logs.
+    """
+    lines = [ln.strip() for ln in str(exc_info or "").splitlines() if ln.strip()]
+    return lines[-1] if lines else "Unknown error"
+
+
 @router.get("/v1/documents/{job_id}", response_model=JobStatusResponse)
 @limiter.limit(_ingestion_rate_limit)
 def get_job_status(
@@ -228,7 +237,7 @@ def get_job_status(
     status: str = status_map.get(job.get_status(), "queued")
     error = None
     if status == "failed":
-        error = str(job.exc_info) if job.exc_info else "Unknown error"
+        error = _summarize_job_error(job.exc_info)
 
     return JobStatusResponse(job_id=job_id, status=status, error=error)
 
