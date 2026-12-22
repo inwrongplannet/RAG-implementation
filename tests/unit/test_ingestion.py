@@ -122,7 +122,7 @@ class TestEmbedAndIndexChunks:
             Document(page_content="Foo bar", metadata={"source": "doc.pdf"}),
         ]
         embed_and_index_chunks(chunks, MagicMock(), mock_cache, mock_vector_store, "doc.pdf")
-        assert mock_vector_store.add_embedded_documents.called
+        assert mock_vector_store.replace_document.called
 
     def test_all_chunks_cached_skips_indexing(self, mock_cache, mock_vector_store):
         mock_cache.get.return_value = "1"
@@ -167,7 +167,7 @@ class TestSourceAndErrorHandling:
         chunks = [Document(page_content="x", metadata={"source": "/tmp/uploads/abc_r.pdf"})]
         embed_and_index_chunks(chunks, MagicMock(), cache, vs, "r.pdf")
         assert chunks[0].metadata["source"] == "r.pdf"
-        metadatas = vs.add_embedded_documents.call_args[0][1]
+        metadatas = vs.replace_document.call_args[0][2]
         assert metadatas[0]["source"] == "r.pdf"
 
     def test_raise_on_error_propagates(self, tmp_path):

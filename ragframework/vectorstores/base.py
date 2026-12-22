@@ -35,6 +35,35 @@ class BaseVectorStore(ABC):
     def add_documents(self, documents: list[Document]) -> list[str]:
         """Embed and upsert documents. Returns the assigned chunk IDs."""
 
+    def add_embedded_documents(
+        self,
+        text_embeddings: list[tuple[str, list[float]]],
+        metadatas: list[dict],
+    ) -> list[str]:
+        """Upsert chunks whose embeddings were already computed (used by ingestion)."""
+        raise NotImplementedError
+
+    def replace_document(
+        self,
+        source: str,
+        text_embeddings: list[tuple[str, list[float]]],
+        metadatas: list[dict],
+    ) -> list[str]:
+        """Replace every chunk of ``source`` with the given ones.
+
+        Override when the backend can do this atomically.
+        """
+        self.delete([source])
+        return self.add_embedded_documents(text_embeddings, metadatas)
+
+    def version(self) -> str:
+        """Token that changes whenever the indexed content changes.
+
+        Part of the query cache key, so writes made by another process (CLI,
+        worker) invalidate cached answers. ``""`` means "not tracked".
+        """
+        return ""
+
     @abstractmethod
     def similarity_search(self, query: str, k: int = 5) -> list[Document]:
         """Return the top-k most similar chunks to the query."""

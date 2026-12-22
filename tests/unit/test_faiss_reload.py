@@ -1,7 +1,12 @@
 """FaissStore must see (and not clobber) changes made by another process."""
+from types import SimpleNamespace
+
 import pytest
+from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 
+from ragframework.cache import MemoryCache
+from ragframework.core.ingestion import embed_and_index_chunks
 from ragframework.vectorstores.faiss_store import FaissStore
 
 
@@ -45,3 +50,34 @@ def test_delete_does_not_clobber_newer_worker_writes(index_path):
     api.delete(["a.pdf"])
     fresh = _store(index_path)
     assert fresh.list_documents() == {"b.pdf": 1}
+
+
+def _index(store, text, source):
+    """Run the real ingestion path (shared by API, worker and CLI)."""
+    settings = SimpleNamespace(vector_store_config={"embedding_model": FakeEmbeddings()},
+                               embedding_model="fake")
+    embed_and_index_chunks(
+        [Document(page_content=text, metadata={})], settings, MemoryCache(), store, source
+    )
+
+
+def test_reindexing_a_file_replaces_its_chunks(index_path):
+    store = _store(index_path)
+    _index(store, "old text", "a.pdf")
+    _index(store, "other file", "b.pdf")
+    _index(store, "new text!", "a.pdf")
+    fresh = _store(index_path)
+    assert fresh.list_documents() == {"a.pdf": 1, "b.pdf": 1}
+    contents = {d.page_content for d in fresh.similarity_search("text", k=5)}
+    assert contents == {"new text!", "other file"}
+
+
+def test_version_changes_when_another_process_writes(index_path):
+    api = _store(index_path)
+    cli = _store(index_path)
+    empty = api.version()
+    _add(cli, "hello world", "a.pdf")
+    added = api.version()
+    cli.delete(["a.pdf"])
+    assert added != empty
+    assert api.version() != added

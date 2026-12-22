@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fix:** indexing a file whose name is already in the index now replaces its chunks instead
+  of adding a second copy. Different files with the same name therefore replace each other.
+- **Fix:** `ragframework index` / `clear` (or any other writer of the FAISS index) now
+  invalidates a running API's cached answers.
 - **Security:** the query cache no longer serves one session's history-dependent answer to
   another. Only turns with no chat history are cached, and cache hits are now recorded in the
   session history.

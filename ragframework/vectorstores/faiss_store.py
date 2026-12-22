@@ -135,6 +135,40 @@ class FaissStore(BaseVectorStore):
         )
         return ids
 
+    def replace_document(
+        self,
+        source: str,
+        text_embeddings: list[tuple[str, list[float]]],
+        metadatas: list[dict],
+    ) -> list[str]:
+        if not text_embeddings:
+            return []
+        # One guard around both steps, so concurrent uploads of the same file
+        # cannot both append. Add before deleting: a failed add loses nothing.
+        with self._write_guard():
+            old = [] if self._store is None else [
+                docstore_id
+                for docstore_id, doc in self._store.docstore._dict.items()  # type: ignore[attr-defined]
+                if doc.metadata.get("source") == source
+            ]
+            if self._store is None:
+                self._store = FAISS.from_embeddings(
+                    text_embeddings, self._embedding, metadatas=metadatas,
+                )
+            else:
+                self._store.add_embeddings(text_embeddings, metadatas=metadatas)
+            if old:
+                self._store.delete(old)
+            self._persist()
+        logger.info(
+            "Indexed %d chunks into FAISS, replacing %d", len(text_embeddings), len(old),
+            extra={"doc_count": len(text_embeddings), "replaced_count": len(old)},
+        )
+        return [m.get("id", "") for m in metadatas]
+
+    def version(self) -> str:
+        return str(self._signature())
+
     def similarity_search(self, query: str, k: int = 5) -> list[Document]:
         with self._lock:
             self._refresh()

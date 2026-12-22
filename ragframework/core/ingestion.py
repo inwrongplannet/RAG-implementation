@@ -151,8 +151,8 @@ def embed_and_index_chunks(chunks, settings, cache, vector_store, source_filenam
         if span is not None and tracer is not None:
             span.set_attribute("chunk_count", len(chunks))
             span.set_attribute("source", source_filename)
-        vector_store.add_embedded_documents(
-            list(zip(texts, embedded_vectors)), metadatas,
+        vector_store.replace_document(
+            source_filename, list(zip(texts, embedded_vectors)), metadatas,
         )
 
     logger.info(

@@ -58,9 +58,9 @@ def _normalize_query(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
 
 
-def _query_cache_key(query: str, top_k: int, fingerprint: int) -> str:
+def _query_cache_key(query: str, top_k: int, fingerprint: int, version: str) -> str:
     normalized = _normalize_query(query)
-    raw = json.dumps({"q": normalized, "k": top_k, "f": fingerprint}, sort_keys=True)
+    raw = json.dumps({"q": normalized, "k": top_k, "f": fingerprint, "v": version}, sort_keys=True)
     return "query:" + hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -208,11 +208,15 @@ def query_endpoint(
             _rc.connection_pool.disconnect()
     else:
         fingerprint = index_fingerprint()
+    vector_store = get_vector_store(settings)
+
     # Answers depend on the session's chat history, which is not part of the
     # cache key, so only history-free turns may be served from or added to it.
     memory = get_memory(settings)
     history = memory.get_history(body.session_id)
-    ck = None if history.messages else _query_cache_key(body.query, top_k, fingerprint)
+    ck = None if history.messages else _query_cache_key(
+        body.query, top_k, fingerprint, vector_store.version()
+    )
 
     if ck is not None:
         cached_raw = cache.get(ck)
@@ -237,7 +241,6 @@ def query_endpoint(
             extra={"query_hash": qhash, "top_k": top_k, "cached": False},
         )
 
-    vector_store = get_vector_store(settings)
     llm = get_llm(settings)
 
     tracer = get_tracer()
