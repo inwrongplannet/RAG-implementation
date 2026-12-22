@@ -15,7 +15,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    vector_store: Literal["faiss"] = "faiss"
+    vector_store: Literal["faiss", "qdrant"] = "faiss"
     vector_store_config: dict = {"index_path": "index_store/faiss_index"}
 
     llm_provider: Literal["google_genai"] = "google_genai"

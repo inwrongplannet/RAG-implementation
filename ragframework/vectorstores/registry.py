@@ -2,11 +2,13 @@ import logging
 import threading
 
 from ragframework.vectorstores.faiss_store import FaissStore
+from ragframework.vectorstores.qdrant_store import QdrantStore
 
 logger = logging.getLogger(__name__)
 
 VECTOR_STORE_REGISTRY = {
     "faiss": FaissStore,
+    "qdrant": QdrantStore,
 }
 
 _vector_store_instance = None

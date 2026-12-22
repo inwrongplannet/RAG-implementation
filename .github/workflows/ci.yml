@@ -36,7 +36,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install pyright
-          pip install -e ".[dev,redis]"
+          pip install -e ".[dev,redis,qdrant]"
       - name: Run pyright
         run: pyright ragframework/
 
@@ -91,7 +91,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install dependencies
-        run: pip install -e ".[dev,redis]"
+        run: pip install -e ".[dev,redis,qdrant]"
       - name: Run tests
         run: pytest -v
       - name: Store test results

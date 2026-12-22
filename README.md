@@ -18,7 +18,7 @@
 RAG Framework is a **distributable RAG orchestration framework** you run on your own infrastructure — never a hosted service. It supplies:
 
 - Pluggable contracts for vector stores and LLM providers
-- Two shipped connectors: **FAISS** (local on-disk) + **Google Gemini**
+- Shipped connectors: **FAISS** (local on-disk) and **Qdrant** vector stores, **Google Gemini** LLM
 - A FastAPI backend with query (SSE streaming), document ingestion, health probes
 - Configurable caching, session memory, auth, rate limiting
 - Async ingestion pipeline (RQ + Redis)
@@ -120,7 +120,7 @@ All configuration is via environment variables or a `.env` file in the root dire
 
 | Variable | Default | Description |
 |---|---|---|
-| `VECTOR_STORE` | `faiss` | Vector store backend (`faiss` only in this release) |
+| `VECTOR_STORE` | `faiss` | Vector store backend: `faiss` or [`qdrant`](#qdrant) |
 | `VECTOR_STORE_CONFIG__INDEX_PATH` | `index_store/faiss_index` | FAISS index on-disk path |
 | `VECTOR_STORE_TIMEOUT_SECONDS` | `30.0` | Timeout for vector store operations |
 | `LLM_PROVIDER` | `google_genai` | LLM provider (`google_genai` only in this release) |
@@ -129,6 +129,26 @@ All configuration is via environment variables or a `.env` file in the root dire
 | `LLM_TIMEOUT_SECONDS` | `30.0` | Timeout for LLM calls |
 | `LLM_CONFIG__MAX_RETRIES` | `3` | Total attempts for transient Gemini errors (`1` disables retrying) |
 | `MAX_TOKENS_PER_REQUEST` | `4000` | Upper bound on tokens per request |
+
+### Qdrant
+
+Install the extra (`pip install -e ".[qdrant]"`; the Docker images already include it) and set
+`VECTOR_STORE=qdrant`. Switching stores does not move data, so index your documents again.
+
+| Variable | Default | Description |
+|---|---|---|
+| `VECTOR_STORE_CONFIG__URL` | — | Qdrant server, e.g. `http://localhost:6333`. Use a server whenever more than one process needs the index (API plus worker or CLI) |
+| `VECTOR_STORE_CONFIG__API_KEY` | — | Qdrant API key, if the server requires one |
+| `VECTOR_STORE_CONFIG__PATH` | `index_store/qdrant` | Without a URL, Qdrant runs inside the process and stores data here. **One process only**: not for the Docker stack |
+| `VECTOR_STORE_CONFIG__COLLECTION` | `ragframework` | Collection name (`<name>__meta` is also created) |
+
+```bash
+VECTOR_STORE=qdrant
+VECTOR_STORE_CONFIG__URL=http://localhost:6333
+```
+
+Deleting, listing and replacing documents read every chunk's metadata, so they slow down as
+the collection grows.
 
 ### Chunking & retrieval
 
@@ -232,7 +252,7 @@ ragframework clear --yes
 
 ## Adding a connector
 
-This framework ships with **FAISS** (vector store) and **Google Gemini** (LLM).
+This framework ships with **FAISS** and **Qdrant** (vector stores) and **Google Gemini** (LLM).
 Adding a new backend requires writing exactly one class and registering it:
 
 1. Implement `BaseVectorStore` or `BaseLLMProvider` in a new module
@@ -248,7 +268,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full walkthrough.
   `AUTH_ENABLED=false` there is no isolation at all.
 
 - **FAISS file locking is single-host only.** The lock covers replicas sharing one volume
-  on one host; multi-host replicas need a networked vector store (e.g. pgvector or Qdrant).
+  on one host; multi-host replicas need a networked vector store (use [Qdrant](#qdrant)).
 
 ## License
 

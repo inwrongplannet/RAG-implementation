@@ -231,7 +231,12 @@ def cmd_clear(args, settings) -> int:
 def cmd_info(args, settings) -> int:
     store = _get_store(settings)
     docs = store.list_documents()
-    index_path = settings.vector_store_config.get("index_path", "n/a")
+    config = settings.vector_store_config
+    if settings.vector_store == "qdrant":
+        from ragframework.vectorstores.qdrant_store import DEFAULT_PATH
+        index_path = config.get("url") or config.get("path", DEFAULT_PATH)
+    else:
+        index_path = config.get("index_path", "n/a")
     print(f"Vector store:     {settings.vector_store}")
     print(f"Index path:       {index_path}")
     print(f"LLM provider:     {settings.llm_provider}")

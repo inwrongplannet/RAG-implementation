@@ -43,6 +43,9 @@ redis = [
     "redis>=5.0",
     "rq>=2.0",
 ]
+qdrant = [
+    "qdrant-client>=1.12",
+]
 dev = [
     "pytest==9.1.1",
     "fpdf2==2.8.7",
