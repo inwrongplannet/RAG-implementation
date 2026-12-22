@@ -16,7 +16,6 @@ _cache_hit_counter: metrics.Counter | None = None
 _cache_miss_counter: metrics.Counter | None = None
 _tokens_counter: metrics.Counter | None = None
 _error_counter: metrics.Counter | None = None
-_retry_attempt_counter: metrics.Counter | None = None
 _queue_depth_gauge: metrics.UpDownCounter | None = None
 
 
@@ -26,7 +25,7 @@ def setup_metrics(
 ) -> metrics.Meter:
     global _meter, _request_counter, _latency_histogram
     global _cache_hit_counter, _cache_miss_counter
-    global _tokens_counter, _error_counter, _retry_attempt_counter, _queue_depth_gauge
+    global _tokens_counter, _error_counter, _queue_depth_gauge
 
     if otel_exporter_endpoint:
         exporter = OTLPMetricExporter(endpoint=otel_exporter_endpoint)
@@ -75,11 +74,6 @@ def setup_metrics(
         description="Error count by stage",
         unit="1",
     )
-    _retry_attempt_counter = _meter.create_counter(
-        "rag.retry.attempts",
-        description="Retry attempt count",
-        unit="1",
-    )
     _queue_depth_gauge = _meter.create_up_down_counter(
         "rag.ingestion.queue_depth",
         description="Current ingestion queue depth",
@@ -117,11 +111,6 @@ def record_tokens(direction: str, count: int, model: str) -> None:
 def record_error(stage: str, error_type: str = "unknown") -> None:
     if _error_counter is not None:
         _error_counter.add(1, {"stage": stage, "error.type": error_type})
-
-
-def record_retry_attempt(stage: str) -> None:
-    if _retry_attempt_counter is not None:
-        _retry_attempt_counter.add(1, {"stage": stage})
 
 
 _last_queue_depth: int = 0

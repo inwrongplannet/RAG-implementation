@@ -2,7 +2,22 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from ragframework.llms.base import BaseLLMProvider
-from ragframework.llms.retry import RetryableChatModel
+
+DEFAULT_MAX_RETRIES = 3
+
+
+class _GeminiChatModel(ChatGoogleGenerativeAI):
+    """``ChatGoogleGenerativeAI`` plus the cheap check used by ``/v1/ready``."""
+
+    def probe(self) -> bool:
+        # models.get is a metadata call: it validates the API key and the
+        # model name without generating (or billing) any tokens.
+        from google import genai
+
+        assert self.google_api_key is not None
+        client = genai.Client(api_key=self.google_api_key.get_secret_value())
+        client.models.get(model=self.model)
+        return True
 
 
 class GoogleGenAIProvider(BaseLLMProvider):
@@ -12,10 +27,9 @@ class GoogleGenAIProvider(BaseLLMProvider):
     ``config`` dict.  No fallback to ``os.getenv`` – the adopter's
     configuration is the single source of truth.
 
-    The returned model is wrapped in :class:`RetryableChatModel` which
-    applies exponential-backoff retry on **transient** errors (rate
-    limits, transient 5xx, connection resets). Authentication and
-    validation errors are **not** retried.
+    Transient errors (rate limits, 5xx, connection failures) are retried by
+    the Google SDK; ``max_retries`` (``LLM_CONFIG__MAX_RETRIES``) is the total
+    number of attempts, ``1`` meaning no retry.
     """
 
     @classmethod
@@ -28,17 +42,8 @@ class GoogleGenAIProvider(BaseLLMProvider):
                 "Gemini API key is required. "
                 "Set LLM_CONFIG__API_KEY in your .env or provide api_key in llm_config."
             )
-        kwargs = {"model": model, "google_api_key": api_key}
+        max_retries = int(config.get("max_retries", DEFAULT_MAX_RETRIES))
+        kwargs = {"model": model, "google_api_key": api_key, "max_retries": max_retries}
         if timeout is not None:
             kwargs["timeout"] = timeout
-        raw = ChatGoogleGenerativeAI(**kwargs)
-
-        def _probe() -> None:
-            # models.get is a metadata call: it validates the API key and the
-            # model name without generating (or billing) any tokens.
-            from google import genai
-
-            client = genai.Client(api_key=api_key)
-            client.models.get(model=model)
-
-        return RetryableChatModel(raw, probe_fn=_probe)
+        return _GeminiChatModel(**kwargs)

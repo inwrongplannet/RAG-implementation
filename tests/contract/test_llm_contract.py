@@ -3,7 +3,7 @@ Gemini (LLM) test strategy: fully mocked.
 
 GoogleGenAIProvider.from_config() constructs a ChatGoogleGenerativeAI object
 without making network calls (the API key is stored but not validated until
-_generate()). The invoke test patches the inner model's _generate() to return a
+_generate()). The invoke test patches the model's _generate() to return a
 ChatResult directly, avoiding any real API call.
 
 Rationale:
@@ -13,7 +13,7 @@ Rationale:
 
 If a future adopter wants to run these tests against a real Gemini endpoint,
 they can replace the mock with a live call by providing LLM_CONFIG__API_KEY
-and removing the patch on model._inner._generate.
+and removing the patch on the model class's _generate.
 """
 
 from unittest.mock import patch
@@ -45,10 +45,17 @@ def test_from_config_invoke_succeeds(name, cls):
     config = _config_for(name)
     model = cls.from_config(config)
 
-    with patch.object(model._inner, "_generate") as mock_generate:
+    with patch.object(type(model), "_generate") as mock_generate:
         mock_generate.return_value = ChatResult(
             generations=[ChatGeneration(message=AIMessage(content="pong"))]
         )
         result = model.invoke([HumanMessage(content="ping")])
         assert result.content is not None
         assert len(result.content) > 0
+
+
+def test_gemini_retry_limit_reaches_the_sdk():
+    """The SDK does the retrying, so the configured limit has to get to it."""
+    cls = LLM_PROVIDER_REGISTRY["google_genai"]
+    assert cls.from_config({"api_key": "fake"}).max_retries == 3
+    assert cls.from_config({"api_key": "fake", "max_retries": "1"}).max_retries == 1
