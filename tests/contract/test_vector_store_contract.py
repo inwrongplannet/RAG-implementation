@@ -13,6 +13,14 @@ def _config_for(name, tmp_path):
                 model_name="sentence-transformers/all-MiniLM-L6-v2"
             ),
         }
+    if name == "qdrant":
+        from langchain_huggingface import HuggingFaceEmbeddings
+        return {
+            "path": str(tmp_path / "qdrant"),
+            "embedding_model": HuggingFaceEmbeddings(
+                model_name="sentence-transformers/all-MiniLM-L6-v2"
+            ),
+        }
     msg = f"test_config_for has no config for {name!r}"
     raise ValueError(msg)
 

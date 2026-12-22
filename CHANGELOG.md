@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Qdrant connector** (`VECTOR_STORE=qdrant`), against a server or embedded. Optional extra:
+  `pip install ragframework[qdrant]`.
+
 ## v2.0.0 (2026-12-22)
 
 **Upgrading from 1.0.0:** set `API_KEYS` (or `AUTH_ENABLED=false` on a trusted machine), or the
