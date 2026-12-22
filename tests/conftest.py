@@ -107,6 +107,13 @@ class MockVectorStore:
             self._docs[doc_id] = Document(page_content=text, metadata=meta)
         return [m.get("id") for m in metadatas]
 
+    def replace_document(self, source, text_vector_pairs, metadatas):
+        self.delete([source])
+        return self.add_embedded_documents(text_vector_pairs, metadatas)
+
+    def version(self):
+        return ""
+
     def similarity_search(self, query, k=5):
         return list(self._docs.values())[:k]
 

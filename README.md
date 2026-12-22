@@ -207,7 +207,7 @@ query code as the API.
 
 | Command | Description |
 |---|---|
-| `ragframework index PATH...` | Index PDF files and/or directories of PDFs (non-recursive). Prints per-file chunk counts; exits non-zero if any file fails (corrupt, empty or missing). Options: `--chunk-size`, `--chunk-overlap` (default to `CHUNK_SIZE` / `CHUNK_OVERLAP`). The file name is stored as the document `source`. |
+| `ragframework index PATH...` | Index PDF files and/or directories of PDFs (non-recursive). Prints per-file chunk counts; exits non-zero if any file fails (corrupt, empty or missing). Options: `--chunk-size`, `--chunk-overlap` (default to `CHUNK_SIZE` / `CHUNK_OVERLAP`). The file name is stored as the document `source`; indexing the same name again (here or via the API) replaces it. |
 | `ragframework query "QUESTION"` | Retrieve and stream the answer to stdout, then print the sources. Options: `--top-k` (default `TOP_K`), `--session-id` (conversation memory; default a fresh id). Needs `LLM_CONFIG__API_KEY`. |
 | `ragframework clear [--yes]` | Remove **all** documents from the index. Prompts for confirmation; refuses to run non-interactively without `--yes`. |
 | `ragframework info` | Show vector store, index path, LLM provider/model, embedding model, document/chunk counts, and whether auth / async ingestion are enabled. Never prints secrets. |
