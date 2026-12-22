@@ -1,8 +1,8 @@
 services:
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    # Deliberately not published: Redis has no password and the worker unpickles
+    # job data from it, so only containers on the compose network may reach it.
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

@@ -137,7 +137,7 @@ All configuration is via environment variables or a `.env` file in the root dire
 | Variable | Default | Description |
 |---|---|---|
 | `CACHE_BACKEND` | `memory` | Query cache backend (`memory` or `redis`) |
-| `QUERY_CACHE_TTL` | `3600` | Query cache TTL in seconds |
+| `QUERY_CACHE_TTL` | `3600` | Query cache TTL in seconds. Only the first turn of a session is cached, since later answers depend on chat history |
 | `MEMORY_BACKEND` | `memory` | Session memory backend (`memory` or `redis`) |
 | `REDIS_URL` | — | Redis connection URL (required when using `redis` backends or async ingestion) |
 

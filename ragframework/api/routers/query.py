@@ -10,6 +10,7 @@ from contextlib import nullcontext
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda
 
 from ragframework.api.deps import limiter, require_scope
@@ -108,7 +109,7 @@ def _generation_stream(
     query: str,
     session_id: str,
     qhash: str,
-    cache_key: str,
+    cache_key: str | None,
     cache,
     sources: list[dict],
     settings: Settings,
@@ -150,15 +151,16 @@ def _generation_stream(
     generation_latency = time.monotonic() - t0
     answer_text = "".join(answer_parts)
 
-    try:
-        cache.set(
-            cache_key,
-            json.dumps({"answer": answer_text, "sources": sources}),
-            ttl_seconds=settings.query_cache_ttl,
-        )
-    except Exception:
-        logger.exception("Query cache write failed", extra={"query_hash": qhash})
-        record_error("generation", "cache_write_failure")
+    if cache_key is not None:
+        try:
+            cache.set(
+                cache_key,
+                json.dumps({"answer": answer_text, "sources": sources}),
+                ttl_seconds=settings.query_cache_ttl,
+            )
+        except Exception:
+            logger.exception("Query cache write failed", extra={"query_hash": qhash})
+            record_error("generation", "cache_write_failure")
 
     model_name = getattr(llm, "model", "unknown")
     logger.info(
@@ -193,7 +195,7 @@ def query_endpoint(
     qhash = query_hash(body.query)
 
     cache = get_cache(settings)
-    if settings.async_ingestion and settings.redis_url:
+    if settings.redis_url:
         import redis
         _rc = redis.from_url(
             settings.redis_url,
@@ -206,26 +208,34 @@ def query_endpoint(
             _rc.connection_pool.disconnect()
     else:
         fingerprint = index_fingerprint()
-    ck = _query_cache_key(body.query, top_k, fingerprint)
+    # Answers depend on the session's chat history, which is not part of the
+    # cache key, so only history-free turns may be served from or added to it.
+    memory = get_memory(settings)
+    history = memory.get_history(body.session_id)
+    ck = None if history.messages else _query_cache_key(body.query, top_k, fingerprint)
 
-    cached_raw = cache.get(ck)
-    if cached_raw is not None:
-        record_cache_hit()
+    if ck is not None:
+        cached_raw = cache.get(ck)
+        if cached_raw is not None:
+            record_cache_hit()
+            logger.info(
+                "Query cache hit",
+                extra={"query_hash": qhash, "top_k": top_k, "cached": True},
+            )
+            data = json.loads(cached_raw)
+            history.add_messages(
+                [HumanMessage(content=body.query), AIMessage(content=data.get("answer", ""))]
+            )
+            return StreamingResponse(
+                _cached_stream(data),
+                media_type=SSE_MEDIA_TYPE,
+            )
+
+        record_cache_miss()
         logger.info(
-            "Query cache hit",
-            extra={"query_hash": qhash, "top_k": top_k, "cached": True},
+            "Query cache miss",
+            extra={"query_hash": qhash, "top_k": top_k, "cached": False},
         )
-        data = json.loads(cached_raw)
-        return StreamingResponse(
-            _cached_stream(data),
-            media_type=SSE_MEDIA_TYPE,
-        )
-
-    record_cache_miss()
-    logger.info(
-        "Query cache miss",
-        extra={"query_hash": qhash, "top_k": top_k, "cached": False},
-    )
 
     vector_store = get_vector_store(settings)
     llm = get_llm(settings)
@@ -258,7 +268,6 @@ def query_endpoint(
             ).model_dump()
         )
 
-    memory = get_memory(settings)
     retriever = RunnableLambda(lambda _: raw_docs)
 
     ctx = tracer.start_as_current_span("build_prompt") if tracer else nullcontext()

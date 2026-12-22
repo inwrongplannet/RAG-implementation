@@ -24,7 +24,7 @@ That's it. The following services come up:
 |---|---|---|
 | API | `http://localhost:8000` | FastAPI backend (RAG queries, document management) |
 | Frontend | `http://localhost:3000` | Reference React UI |
-| Redis | `localhost:6379` | Job queue + cache backend |
+| Redis | (internal only) | Job queue + cache backend |
 | Worker | (background) | Async document ingestion |
 
 ### Verifying the system
