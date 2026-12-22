@@ -1,6 +1,6 @@
 [project]
 name = "ragframework"
-version = "1.0.0"
+version = "2.0.0"
 description = "A distributable RAG framework supporting bring-your-own vector stores and LLM providers"
 readme = "README.md"
 requires-python = ">=3.10"

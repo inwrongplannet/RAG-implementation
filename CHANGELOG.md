@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v2.0.0 (2026-12-22)
+
+**Upgrading from 1.0.0:** set `API_KEYS` (or `AUTH_ENABLED=false` on a trusted machine), or the
+API will not start. Redis is no longer published on the host by Docker Compose.
 
 - **BREAKING:** `AUTH_ENABLED` now defaults to `true`, and the API refuses to start without
   `API_KEYS`. To upgrade, set `API_KEYS`, or `AUTH_ENABLED=false` on a trusted machine.
@@ -22,10 +25,6 @@
   invalidate cached answers.
 - **Fix:** `python main.py <command>` now returns the command's exit code.
 - **CLI:** implemented `ragframework index`, `query`, `clear` and `info` (previously stubs).
-- **Known limitation / TODO:** API auth is off by default (`AUTH_ENABLED=false`); without it
-  anyone who can reach the API can query, ingest, delete and read chat history by guessing a
-  `session_id`. Enabling and hardening auth (default-on, per-user sessions) is planned later.
-
 - **Docker:** `api` and `worker` images now install CPU-only torch first, avoiding the
   CUDA stack (images ~2.6 GB instead of ~8.9 GB; build ~9 min instead of 45+ min). Verified
   end to end in containers, including the worker-to-API FAISS reload path.
