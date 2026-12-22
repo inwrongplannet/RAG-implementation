@@ -40,7 +40,13 @@ cp .env.example .env
 # Edit .env and set your Gemini API key:
 # LLM_CONFIG__API_KEY=your-gemini-key
 # LLM_CONFIG__MODEL=gemini-3.5-flash-lite
+
+# Also set an API key for the framework itself (auth is on by default):
+# python -c 'import secrets; print(secrets.token_urlsafe(32))'
+# API_KEYS={"<that-key>":["query","ingest"]}
 ```
+
+The web UI asks for this key; API clients send it as `Authorization: Bearer <key>`.
 
 Next, follow the instructions for either **[Native Setup](#detailed-setup-instructions-native)** or **[Docker Setup](#docker-setup)**.
 
@@ -146,7 +152,7 @@ All configuration is via environment variables or a `.env` file in the root dire
 
 | Variable | Default | Description |
 |---|---|---|
-| `AUTH_ENABLED` | `false` | Enable API-key authentication |
+| `AUTH_ENABLED` | `true` | API-key authentication. Chat history is private to each API key |
 | `API_KEYS` | `{}` | JSON dict mapping API keys to scope lists: `{"sk-abc":["query"],"sk-xyz":["ingest"]}` |
 | `QUERY_RATE_LIMIT` | `60/minute` | Rate limit for query endpoint |
 | `INGESTION_RATE_LIMIT` | `10/minute` | Rate limit for ingestion endpoint |
@@ -237,12 +243,9 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full walkthrough.
 
 ## Known limitations / TODO
 
-- **API authentication is OFF by default** (`AUTH_ENABLED=false`). With auth off, anyone
-  who can reach the API can query, ingest, delete documents, and read any chat history by
-  guessing a `session_id`. Do not expose the API to untrusted networks as shipped.
-  Enabling and hardening auth (on by default, per-user sessions) is planned for a later
-  release. Until then, turn on `AUTH_ENABLED` and set `API_KEYS`, or restrict access at
-  the network / reverse-proxy layer.
+- **Sessions belong to API keys, not people.** Clients sharing a key can read each other's
+  chat history if they know the `session_id`, and every key sees the same documents. With
+  `AUTH_ENABLED=false` there is no isolation at all.
 
 - **FAISS file locking is single-host only.** The lock covers replicas sharing one volume
   on one host; multi-host replicas need a networked vector store (e.g. pgvector or Qdrant).

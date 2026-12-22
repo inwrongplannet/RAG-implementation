@@ -22,6 +22,13 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level)
     validate_config(settings)
+    if settings.auth_enabled and (not settings.api_keys or "" in settings.api_keys):
+        raise ValueError(
+            "AUTH_ENABLED is true (the default) but API_KEYS is empty or contains an "
+            'empty key. Set API_KEYS, e.g. {"<random key>":["query","ingest"]} '
+            "(generate one with: python -c 'import secrets; print(secrets.token_urlsafe(32))'), "
+            "or set AUTH_ENABLED=false on a trusted local machine."
+        )
 
     setup_tracing(
         service_name="ragframework",

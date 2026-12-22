@@ -188,7 +188,7 @@ def query_endpoint(
     request: Request,
     body: QueryRequest,
     settings: Settings = Depends(get_settings),
-    _auth: None = Depends(require_scope("query")),
+    principal: str | None = Depends(require_scope("query")),
 ):
     record_request("query")
     top_k = body.top_k if body.top_k is not None else settings.top_k
@@ -213,7 +213,10 @@ def query_endpoint(
     # Answers depend on the session's chat history, which is not part of the
     # cache key, so only history-free turns may be served from or added to it.
     memory = get_memory(settings)
-    history = memory.get_history(body.session_id)
+    # History is private to the API key: another caller reusing or guessing a
+    # session_id gets a separate, empty conversation.
+    session_id = f"{principal}:{body.session_id}" if principal else body.session_id
+    history = memory.get_history(session_id)
     ck = None if history.messages else _query_cache_key(
         body.query, top_k, fingerprint, vector_store.version()
     )
@@ -282,7 +285,7 @@ def query_endpoint(
 
     return StreamingResponse(
         _generation_stream(
-            chain, body.query, body.session_id,
+            chain, body.query, session_id,
             qhash, ck, cache, sources, settings, llm,
         ),
         media_type=SSE_MEDIA_TYPE,

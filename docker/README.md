@@ -12,7 +12,8 @@ git clone https://github.com/Abhishek-M-29/RAG-implementation.git && cd RAG-impl
 cp .env.example .env
 
 # 3. Fill in your Gemini API key
-#    Edit .env and set LLM_CONFIG__API_KEY=your-actual-key
+#    Edit .env and set LLM_CONFIG__API_KEY=your-actual-key and
+#    API_KEYS={"<random-key>":["query","ingest"]} (auth is on by default)
 
 # 4. Start everything
 docker compose -f docker/docker-compose.yml up --build
@@ -35,11 +36,13 @@ curl http://localhost:8000/v1/ready
 
 # Query the API
 curl -X POST http://localhost:8000/v1/query \
+  -H "Authorization: Bearer <your-key>" \
   -H "Content-Type: application/json" \
   -d '{"query": "What is RAG?", "session_id": "test-1"}'
 
 # Upload a document
 curl -X POST http://localhost:8000/v1/documents \
+  -H "Authorization: Bearer <your-key>" \
   -F "file=@/path/to/document.pdf"
 
 # Load the frontend
