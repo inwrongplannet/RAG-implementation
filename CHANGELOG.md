@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Security:** the query cache no longer serves one session's history-dependent answer to
+  another. Only turns with no chat history are cached, and cache hits are now recorded in the
+  session history.
+- **Security:** Docker Compose no longer publishes Redis on the host. To inspect it, use
+  `docker compose -f docker/docker-compose.yml exec redis redis-cli`.
+- **Fix:** with `REDIS_URL` set and `ASYNC_INGESTION=false`, uploads and deletes now
+  invalidate cached answers.
+- **Fix:** `python main.py <command>` now returns the command's exit code.
 - **CLI:** implemented `ragframework index`, `query`, `clear` and `info` (previously stubs).
 - **Known limitation / TODO:** API auth is off by default (`AUTH_ENABLED=false`); without it
   anyone who can reach the API can query, ingest, delete and read chat history by guessing a

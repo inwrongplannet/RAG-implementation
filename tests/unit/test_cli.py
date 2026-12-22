@@ -212,3 +212,17 @@ def test_unknown_command_exits_with_usage(capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["bogus"])
     assert e.value.code == 2
+
+
+def test_main_py_propagates_exit_code(tmp_path):
+    """``python main.py`` must exit non-zero when a command fails."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    main_py = Path(__file__).resolve().parents[2] / "main.py"
+    result = subprocess.run(
+        [sys.executable, str(main_py), "index", str(tmp_path / "missing.pdf")],
+        cwd=tmp_path, capture_output=True,
+    )
+    assert result.returncode == 1
