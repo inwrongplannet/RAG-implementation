@@ -34,7 +34,7 @@ class Settings(BaseSettings):
 
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 
-    auth_enabled: bool = False
+    auth_enabled: bool = True
     api_keys: dict[str, list[str]] = {}
     query_rate_limit: str = "60/minute"
     ingestion_rate_limit: str = "10/minute"

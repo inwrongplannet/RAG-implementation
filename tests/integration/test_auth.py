@@ -1,6 +1,11 @@
 import json
+import uuid
 
+import pytest
 from fastapi.testclient import TestClient
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+from ragframework.config import get_settings
 
 
 def _make_app(monkeypatch, tmp_path):
@@ -164,3 +169,58 @@ def test_upload_oversize_rejected(monkeypatch, tmp_path):
     )
     assert r.status_code == 413
     get_settings.cache_clear()
+
+
+def test_auth_is_enabled_by_default(monkeypatch, tmp_path):
+    from ragframework.config import Settings
+    monkeypatch.chdir(tmp_path)  # no .env
+    monkeypatch.delenv("AUTH_ENABLED", raising=False)
+    assert Settings().auth_enabled is True
+
+
+@pytest.mark.parametrize("api_keys", ["{}", '{"": ["query"]}'])
+def test_startup_fails_without_usable_api_keys(monkeypatch, tmp_path, api_keys):
+    client = _make_app(monkeypatch, tmp_path)
+    monkeypatch.setenv("API_KEYS", api_keys)
+    get_settings.cache_clear()
+    with pytest.raises(ValueError, match="API_KEYS"), client:
+        pass
+
+
+def test_session_history_is_private_to_each_api_key(monkeypatch, tmp_path):
+    import ragframework.api.routers.query as query_router
+    from ragframework.core.generation import build_rag_chain
+
+    client = _make_app(monkeypatch, tmp_path)
+    monkeypatch.setattr(query_router, "build_rag_chain", build_rag_chain)
+    llm = FakeListChatModel(responses=["answer"])
+    monkeypatch.setattr(query_router, "get_llm", lambda s: llm)
+    session_id = uuid.uuid4().hex
+    histories = []
+    real_get_memory = query_router.get_memory
+
+    def recording_get_memory(settings):
+        memory = real_get_memory(settings)
+
+        class Recorder:
+            def get_history(self, key):
+                histories.append((key, len(memory.get_history(key).messages)))
+                return memory.get_history(key)
+
+        return Recorder()
+
+    monkeypatch.setattr(query_router, "get_memory", recording_get_memory)
+    for key in ("sk-query-key", "sk-admin-key"):
+        response = client.post(
+            "/v1/query",
+            json={"query": "hello " + session_id, "session_id": session_id},
+            headers={"Authorization": f"Bearer {key}"},
+        )
+        assert response.status_code == 200
+
+    first_read = {}
+    for history_key, length in histories:
+        first_read.setdefault(history_key, length)
+    assert len(first_read) == 2, "each API key must get its own history"
+    assert set(first_read.values()) == {0}
+    assert not any("sk-" in history_key for history_key in first_read)

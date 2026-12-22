@@ -1,3 +1,4 @@
+import hashlib
 import logging
 
 from fastapi import HTTPException, Request, status
@@ -10,10 +11,11 @@ logger = logging.getLogger(__name__)
 
 
 def require_scope(required_scope: str):
-    def _check(request: Request) -> None:
+    def _check(request: Request) -> str | None:
+        """Return an opaque id for the calling API key (``None`` with auth off)."""
         settings = get_settings()
         if not settings.auth_enabled:
-            return
+            return None
         auth = request.headers.get("Authorization")
         if not auth or not auth.startswith("Bearer "):
             logger.info(
@@ -56,6 +58,7 @@ def require_scope(required_scope: str):
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"API key does not have '{required_scope}' scope",
             )
+        return hashlib.sha256(key.encode()).hexdigest()[:16]
 
     # Give the dependency a unique name so FastAPI tracing/logs distinguish scopes
     _check.__name__ = f"require_scope_{required_scope}"

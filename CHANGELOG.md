@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **BREAKING:** `AUTH_ENABLED` now defaults to `true`, and the API refuses to start without
+  `API_KEYS`. To upgrade, set `API_KEYS`, or `AUTH_ENABLED=false` on a trusted machine.
+- **Security:** chat history is now private to each API key.
 - **Change:** removed the retry wrapper, which no longer caught the errors the Gemini library
   raises. Retries are done by the Google SDK, now limited to 3 attempts
   (`LLM_CONFIG__MAX_RETRIES`); the library default was 6. The `rag.retry.attempts` metric,

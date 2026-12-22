@@ -5,6 +5,8 @@ import pytest
 
 os.environ["INGESTION_RATE_LIMIT"] = "10000/minute"
 os.environ["QUERY_RATE_LIMIT"] = "10000/minute"
+# Auth is on by default; tests that exercise it turn it back on explicitly.
+os.environ["AUTH_ENABLED"] = "false"
 from pathlib import Path
 
 from fpdf import FPDF
