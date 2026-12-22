@@ -121,6 +121,7 @@ All configuration is via environment variables or a `.env` file in the root dire
 | `LLM_CONFIG__API_KEY` | — | **Required.** Your Google Gemini API key |
 | `LLM_CONFIG__MODEL` | `gemini-3.5-flash-lite` | Gemini model name |
 | `LLM_TIMEOUT_SECONDS` | `30.0` | Timeout for LLM calls |
+| `LLM_CONFIG__MAX_RETRIES` | `3` | Total attempts for transient Gemini errors (`1` disables retrying) |
 | `MAX_TOKENS_PER_REQUEST` | `4000` | Upper bound on tokens per request |
 
 ### Chunking & retrieval

@@ -1,4 +1,4 @@
-"""Query endpoint — SSE streaming with retry, timeouts, and token-budget guard."""
+"""Query endpoint — SSE streaming with timeouts and token-budget guard."""
 
 import hashlib
 import json

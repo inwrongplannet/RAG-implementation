@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Change:** removed the retry wrapper, which no longer caught the errors the Gemini library
+  raises. Retries are done by the Google SDK, now limited to 3 attempts
+  (`LLM_CONFIG__MAX_RETRIES`); the library default was 6. The `rag.retry.attempts` metric,
+  which never incremented, is gone.
 - **Fix:** indexing a file whose name is already in the index now replaces its chunks instead
   of adding a second copy. Different files with the same name therefore replace each other.
 - **Fix:** `ragframework index` / `clear` (or any other writer of the FAISS index) now
