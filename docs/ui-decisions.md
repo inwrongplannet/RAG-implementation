@@ -99,6 +99,10 @@ The Critic first held that the blackout was the stronger idea and the type the b
 Creative kept the type as the opening, because "what does this do?" comes before "what leaves my
 server?". The Critic withdrew the point, so nothing stayed disputed.
 
+The Critic then reviewed the built result and approved it. Two suggestions were taken: the puppy question
+comes first, because the boiler's match was below the fold of a 1280x720 window on load, and showing every
+clause no longer animates, because on phones the matches flew in from far below.
+
 ### Rules to keep
 
 - **Close is not right.** Don't suggest that distance shows whether a question can be answered.

@@ -116,10 +116,11 @@ Law. This lease follows the law of the place where the home is. Changes to it co
 both sides sign them."""
 
 # The second value is a word from the question that must not be in the lease. The page
-# says so, to show that search goes by meaning.
+# says so, to show that search goes by meaning. The first question is shown on load, so
+# pick one with a match near the top. NOTES in Lease.tsx has the same order.
 QUESTIONS = [
-    ("Who fixes the boiler?", "boiler"),
     ("Can I keep a puppy?", "puppy"),
+    ("Who fixes the boiler?", "boiler"),
     ("How do I get out of this early?", "early"),
     ("Is there a parking space?", "parking"),
 ]

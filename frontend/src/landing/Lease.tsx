@@ -3,15 +3,15 @@ import demo from './demo.json'
 
 // demo.json holds real output: passages from the framework's splitter, and matches
 // and distances from its search. See scripts/build_demo.py. Everything below is
-// written by hand, using only what the lease and that output say.
+// written by hand, using only what the lease and that output say, in the same order.
 const NOTES = [
-  {
-    answer: 'The landlord, at no charge.',
-    note: 'The word “boiler” isn’t in this lease. Search goes by meaning, so it finds the heating anyway.',
-  },
   {
     answer: 'Yes, one small dog, if the landlord agrees in writing.',
     note: 'The lease never says “puppy”. Only one match helps. The other two are just the next closest.',
+  },
+  {
+    answer: 'The landlord, at no charge.',
+    note: 'The word “boiler” isn’t in this lease. Search goes by meaning, so it finds the heating anyway.',
   },
   {
     answer: 'Give 30 days’ notice in writing.',
@@ -43,13 +43,15 @@ export default function Lease({ picked, onPick }: Props) {
   const listRef = useRef<HTMLOListElement>(null)
   const before = useRef<Place[] | null>(null)
 
-  function change(apply: () => void) {
+  function pick(question: number) {
     before.current = listRef.current && measure(listRef.current)
-    apply()
+    setTouched(true)
+    onPick(question)
   }
 
   // The new layout applies at once. Each clause then moves and grows from where it
   // was, using transforms only, so that 30 paragraphs don't reflow on every frame.
+  // Only for a new question: showing every clause would send them flying a long way.
   useLayoutEffect(() => {
     const from = before.current
     before.current = null
@@ -61,7 +63,7 @@ export default function Lease({ picked, onPick }: Props) {
       to.item.animate({ transform: [`translateY(${from[i].top - to.top}px)`, 'none'] }, timing)
       to.text.animate({ transform: [`scale(${from[i].size / to.size})`, 'none'] }, timing)
     })
-  }, [picked, readAll])
+  }, [picked])
 
   const { hits, distances } = demo.questions[picked]
 
@@ -82,12 +84,7 @@ export default function Lease({ picked, onPick }: Props) {
                   type="radio"
                   name="demo-question"
                   checked={i === picked}
-                  onChange={() =>
-                    change(() => {
-                      setTouched(true)
-                      onPick(i)
-                    })
-                  }
+                  onChange={() => pick(i)}
                   className="sr-only"
                 />
                 {q}
@@ -109,7 +106,7 @@ export default function Lease({ picked, onPick }: Props) {
         <button
           type="button"
           aria-pressed={readAll}
-          onClick={() => change(() => setReadAll(!readAll))}
+          onClick={() => setReadAll(!readAll)}
           className="btn btn-small aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
         >
           Show every clause at reading size
