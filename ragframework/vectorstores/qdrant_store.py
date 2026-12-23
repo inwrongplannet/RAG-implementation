@@ -5,7 +5,9 @@ so it is only imported once this connector is actually used.
 """
 import logging
 import threading
+import time
 import uuid
+from collections import Counter
 
 from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -18,6 +20,13 @@ DEFAULT_PATH = "index_store/qdrant"
 DEFAULT_COLLECTION = "ragframework"
 _PAGE_SIZE = 256
 _VERSION_POINT_ID = 1
+_WRITE_ATTEMPTS = 5
+
+
+def _stamp(point) -> tuple[int, str]:
+    """Order of the upload that wrote ``point``; ``(0, "")`` if it had none."""
+    upload = point.payload.get("upload", {})
+    return (upload.get("stamp", 0), upload.get("id", ""))
 
 
 class QdrantStore(BaseVectorStore):
@@ -95,11 +104,17 @@ class QdrantStore(BaseVectorStore):
         if not text_embeddings:
             return []
         with self._lock:
+            # Stamp later than everything already stored for this source, so a
+            # slow clock on this machine cannot make a new upload look old.
+            latest = max((_stamp(p)[0] for p in self._source_points(source)), default=0)
+            upload = {
+                "stamp": max(time.time_ns(), latest + 1),
+                "id": uuid.uuid4().hex,
+                "size": len(text_embeddings),
+            }
             # Add before deleting, so a failed upload loses nothing.
-            old = [p.id for p in self._scroll() if p.payload["metadata"].get("source") == source]
-            self._upsert(text_embeddings, metadatas)
-            if old:
-                self._client.delete(self._collection, points_selector=old)
+            self._upsert(text_embeddings, metadatas, upload)
+            self._drop_superseded(source)
             self._bump_version()
         return [m.get("id", "") for m in metadatas]
 
@@ -176,7 +191,7 @@ class QdrantStore(BaseVectorStore):
             if not self._client.collection_exists(name):
                 raise
 
-    def _upsert(self, text_embeddings, metadatas) -> None:
+    def _upsert(self, text_embeddings, metadatas, upload: dict | None = None) -> None:
         from qdrant_client import models
 
         self._ensure_collection(self._collection, len(text_embeddings[0][1]))
@@ -184,26 +199,64 @@ class QdrantStore(BaseVectorStore):
             models.PointStruct(
                 id=str(uuid.uuid4()),
                 vector=vector,
-                payload={"page_content": text, "metadata": metadata},
+                payload={
+                    "page_content": text,
+                    "metadata": metadata,
+                    **({"upload": upload} if upload else {}),
+                },
             )
             for (text, vector), metadata in zip(text_embeddings, metadatas)
         ]
         for start in range(0, len(points), _PAGE_SIZE):
-            self._client.upsert(self._collection, points=points[start : start + _PAGE_SIZE])
+            self._write(self._collection, points[start : start + _PAGE_SIZE])
+
+    def _source_points(self, source: str) -> list:
+        return [p for p in self._scroll() if p.payload["metadata"].get("source") == source]
+
+    def _drop_superseded(self, source: str) -> None:
+        """Delete chunks of ``source`` older than its newest complete upload.
+
+        The lock does not reach other processes, so uploads of one file can
+        overlap. Each cleans up after writing all its chunks, so whichever
+        cleans up last sees them all and only the newest upload remains.
+        """
+        points = self._source_points(source)
+        written = Counter(_stamp(p) for p in points)
+        sizes = {_stamp(p): p.payload.get("upload", {}).get("size", 0) for p in points}
+        newest = max((s for s, n in written.items() if n >= sizes[s]), default=None)
+        if newest is None:
+            return
+        old = [p.id for p in points if _stamp(p) < newest]
+        if old:
+            self._client.delete(self._collection, points_selector=old)
+
+    def _write(self, collection: str, points: list) -> None:
+        """Upsert, retrying server errors.
+
+        A collection another process is still creating already "exists" but
+        rejects writes for a moment. Point ids are fixed here, so repeating an
+        upsert cannot duplicate anything.
+        """
+        from qdrant_client.http.exceptions import UnexpectedResponse
+
+        for attempt in range(1, _WRITE_ATTEMPTS + 1):
+            try:
+                self._client.upsert(collection, points=points)
+                return
+            except UnexpectedResponse as exc:
+                if (exc.status_code or 0) < 500 or attempt == _WRITE_ATTEMPTS:
+                    raise
+                time.sleep(0.1 * 2 ** (attempt - 1))
 
     def _bump_version(self) -> None:
         """Record a new content version where every process can see it."""
         from qdrant_client import models
 
         self._ensure_collection(self._meta, 1)
-        self._client.upsert(
-            self._meta,
-            points=[
-                models.PointStruct(
-                    id=_VERSION_POINT_ID, vector=[1.0], payload={"version": uuid.uuid4().hex}
-                )
-            ],
+        point = models.PointStruct(
+            id=_VERSION_POINT_ID, vector=[1.0], payload={"version": uuid.uuid4().hex}
         )
+        self._write(self._meta, [point])
 
     def _scroll(self):
         """Yield every chunk point (payload only)."""
