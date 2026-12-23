@@ -154,7 +154,7 @@ const TurnView = memo(function TurnView({ turn, canRetry, onRetry }: TurnProps) 
             </Notice>
           )}
         </div>
-        {turn.passages && <Passages passages={turn.passages} cached={turn.cached} />}
+        {turn.passages && <Passages passages={turn.passages} answer={turn.answer} cached={turn.cached} />}
       </div>
     </article>
   )

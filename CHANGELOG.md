@@ -11,6 +11,9 @@
 - **Web UI:** new Stop and New chat buttons, passages beside the answer, basic Markdown with
   nested lists and tables, uploads of several files, confirmation before deleting, and an option to
   remember the API key in a tab.
+- **Web UI:** the landing page now shows a whole sample lease in fine print, where each clause grows
+  with its closeness to the question you pick, and what of it would be sent to Gemini. In the chat,
+  passages open at, and mark, the sentence whose wording is closest to the answer.
 - **Fix (web UI):** page numbers were one too low; a connection error discarded the conversation;
   a rate-limited status check marked a running upload as failed; entering an API key did not retry
   what had been refused; the app crashed when opened over plain HTTP from another machine; a file

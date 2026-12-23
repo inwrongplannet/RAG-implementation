@@ -1,13 +1,16 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { useTitle } from '../lib/useTitle'
-import MarkedPage from './MarkedPage'
+import Lease from './Lease'
+import WhatGeminiGets from './WhatGeminiGets'
 
 const REPO = 'https://github.com/inwrongplannet/RAG-implementation'
 
 export default function LandingPage() {
   useTitle()
+  // The question picked in the lease also decides what the privacy section shows.
+  const [picked, setPicked] = useState<number | null>(null)
   useEffect(() => {
     // This page loads after the browser has already looked for the #section.
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
@@ -15,56 +18,65 @@ export default function LandingPage() {
 
   return (
     <>
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-        <span className="flex items-center gap-2.5 font-semibold">
-          <Logo />
-          RAG Framework
-        </span>
-        <a href={REPO} className="link">GitHub</a>
-      </header>
+      <div className="bg-paper">
+        <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+          <span className="flex items-center gap-2.5 font-semibold">
+            <Logo />
+            RAG Framework
+          </span>
+          <a href={REPO} className="link">GitHub</a>
+        </header>
+      </div>
 
       <main>
-        <div className="mx-auto max-w-6xl px-4 pt-10 pb-20 sm:px-6 sm:pt-16">
-          <h1 className="max-w-4xl text-[clamp(2.25rem,6vw,4rem)] leading-[1.08] tracking-[-0.02em]">
-            Ask your PDFs. See the passages behind the answer.
-          </h1>
-          <p className="mt-5 max-w-2xl text-pretty text-lg text-muted sm:text-xl">
-            Upload PDFs, ask a question, and read the answer next to the text it was based on. Open
-            source, on your own server, with Google Gemini writing the answers.
-          </p>
-          <div className="mt-7 mb-14 flex flex-wrap gap-3">
-            <Link to="/chat" className="btn btn-primary">Open the app</Link>
-            <a href="#run" className="btn">Run your own</a>
+        <div className="bg-paper">
+          <div className="mx-auto max-w-6xl px-4 pt-6 pb-16 sm:px-6 sm:pt-8">
+            <h1 className="text-[clamp(3.25rem,10.5vw,7.5rem)] leading-[0.95] tracking-[-0.045em]">
+              Ask the fine print.
+            </h1>
+            <div className="mt-6 mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+              <p className="max-w-2xl text-pretty text-lg text-muted">
+                Upload PDFs, ask a question, and read the answer next to the passages it was based on.
+                Open source, on your own server, with Google Gemini writing the answers.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link to="/chat" className="btn btn-primary">Open the app</Link>
+                <a href="#run" className="btn">Run your own</a>
+              </div>
+            </div>
+            <Lease picked={picked} onPick={setPicked} />
           </div>
-          <MarkedPage />
         </div>
 
-        <Section title="What stays with you, and what doesn't" tone="paper">
-          <div className="grid gap-10 md:grid-cols-2">
-            <div>
-              <h3 className="text-lg">Stays on your infrastructure</h3>
-              <ul className="mt-3 space-y-2.5">
-                <li>The index: extracted text and its vectors.</li>
-                <li>Embedding. The model is downloaded once, then runs locally.</li>
-                <li>Chat history and cached answers.</li>
-                <li>Your PDFs. The uploaded file is deleted once it has been indexed.</li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-lg">Goes to Google Gemini with each question</h3>
-              <ul className="mt-3 space-y-2.5">
-                <li>The question.</li>
-                <li>The passages retrieved for it.</li>
-                <li>The earlier turns of that chat.</li>
-              </ul>
-              <p className="mt-4 text-muted">
-                If a document must never reach Google, don't index it here.
-              </p>
+        <Section title="What stays with you, and what doesn't">
+          <div className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+            <WhatGeminiGets picked={picked ?? 0} />
+            <div className="space-y-10">
+              <div>
+                <h3 className="text-lg">Goes to Google Gemini with each question</h3>
+                <ul className="mt-3 space-y-2.5">
+                  <li>The question.</li>
+                  <li>The passages retrieved for it. Another question sends other passages.</li>
+                  <li>The earlier turns of that chat.</li>
+                </ul>
+                <p className="mt-4 text-muted">
+                  If a document must never reach Google, don't index it here.
+                </p>
+              </div>
+              <div>
+                <h3 className="text-lg">Stays on your infrastructure</h3>
+                <ul className="mt-3 space-y-2.5">
+                  <li>The index: extracted text and its vectors.</li>
+                  <li>Embedding. The model is downloaded once, then runs locally.</li>
+                  <li>Chat history and cached answers.</li>
+                  <li>Your PDFs. The uploaded file is deleted once it has been indexed.</li>
+                </ul>
+              </div>
             </div>
           </div>
         </Section>
 
-        <Section title="Change the vector store in your settings">
+        <Section title="Change the vector store in your settings" tone="paper">
           <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
             <div className="min-w-0">
               <h3 className="text-lg">FAISS, the default</h3>
@@ -86,7 +98,7 @@ VECTOR_STORE_CONFIG__URL=http://localhost:6333`}</Code>
           </p>
         </Section>
 
-        <Section title="Use it over HTTP or from the terminal too" tone="paper">
+        <Section title="Use it over HTTP or from the terminal too">
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
             <div className="min-w-0">
               <h3 className="text-lg">HTTP</h3>
@@ -119,7 +131,7 @@ Sources:
           </div>
         </Section>
 
-        <Section title="Run your own" id="run">
+        <Section title="Run your own" id="run" tone="paper">
           <p className="max-w-2xl">
             You need Docker and a Gemini API key. The first build takes a while, because it downloads
             PyTorch for the embedding model.
@@ -155,7 +167,7 @@ API_KEYS={"your-own-long-random-key":["query","ingest"]}`}</Code>
           </p>
         </Section>
 
-        <Section title="Know before you deploy" tone="paper">
+        <Section title="Know before you deploy">
           <dl className="grid gap-x-10 gap-y-7 md:grid-cols-2">
             <Fact term="PDFs with real text">
               Other formats aren't supported, and scanned pages without a text layer can't be read.
@@ -174,11 +186,13 @@ API_KEYS={"your-own-long-random-key":["query","ingest"]}`}</Code>
         </Section>
       </main>
 
-      <footer className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-10 sm:px-6">
+      <footer className="bg-paper">
+        <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-4 py-10 sm:px-6">
         <span className="mr-auto">RAG Framework is free under the MIT licence.</span>
         <a href={REPO} className="link">Source code</a>
         <a href={`${REPO}/blob/main/CONTRIBUTING.md`} className="link">Contributing</a>
         <Link to="/chat" className="link">Open the app</Link>
+        </div>
       </footer>
     </>
   )

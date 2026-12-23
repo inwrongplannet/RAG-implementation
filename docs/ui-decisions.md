@@ -8,7 +8,7 @@ design, and a Critic, who attacked it. This records what was contested and why i
 | What does `/` show? | The landing page | Chat: people have it bookmarked, and whoever opens a deployment has already installed it | Landing page until the app has been used in that browser, then chat. The landing page is always at `/about`, and `/` redirects to one or the other. Existing users see it once after upgrading |
 | Who is the landing page for? | Developers deciding whether to self-host | People who were handed the URL | Both. "Open the app" comes first, "Run your own" second |
 | Keep the cream and serif look? | Replace it: it says nothing about the product | Keep it; later withdrawn | Replaced. Yellow is reserved for retrieved text, on the landing page and in chat |
-| Is the marked page a fake demo? | No, it is a labelled diagram | Only acceptable if the chunks and matches are real | Kept, with real output from the splitter and search (`frontend/scripts/build_demo.py`). Answers are written by hand and the caption says so. The text was a README excerpt; now a sample lease (see the review below) |
+| Is the marked page a fake demo? | No, it is a labelled diagram | Only acceptable if the chunks and matches are real | Kept, with real output from the splitter and search (`frontend/scripts/build_demo.py`). Answers are written by hand and the caption says so. The text was a README excerpt, then a short sample lease, now a long one (see the last section) |
 | Fonts | IBM Plex | No third-party requests, no new packages | Three WOFF2 files in the repository, with their licence |
 | Remember the API key? | Opt-in, in `sessionStorage` | Accepted, if the exposure is stated | Off by default, with the trade-off written next to the checkbox |
 | Render Markdown? | Yes | Yes, but no links or images: a document could trick the model into leaking data through a URL | A small hand-written subset, now with nested lists, tables and italics. Links stay plain text |
@@ -60,3 +60,42 @@ Left alone, and why:
 - **The look, the section order and the fonts.** No problem found that evidence would support.
 
 Not tested: answers from the real Gemini model, a real screen reader, and Safari or Firefox.
+
+## Creative pass: the fine print
+
+The UI was clear but could have belonged to any product. A third session looked for one idea that only
+this product could use. The result replaces the five-clause lease and the previous headline.
+
+| Idea | Verdict |
+|---|---|
+| **Type set by relevance.** A whole lease in fine print. Ask a question, and each clause grows with its search closeness | **Chosen** as the main idea |
+| **What the model sees.** The same lease with everything that isn't sent blacked out | **Chosen**, for the privacy section |
+| **Start reading here.** In the app, mark the sentence in a passage whose wording is closest to the answer | **Chosen**, so that the idea continues past the landing page |
+| Threads drawn from the answer to its passages, like an evidence board | Rejected: it claims citations. The model is given passages; it doesn't say which it used |
+| Passages cut out of the page as paper slips | Rejected: charming, but it hides where in the document they came from |
+| A map of passages scattered around the question | Rejected: shows distance, but nobody can read a dot |
+| Live search in the visitor's browser | Rejected: a model download of many megabytes on the landing page |
+| A book edge with tabs where the passages sit | Rejected: the API doesn't return a document's page count, so the positions would be invented |
+
+Why these three:
+
+- **The type sizes are data.** They come from the distances in the framework's own FAISS index, on one
+  scale for every question. A question the lease can't answer therefore leaves everything small.
+- **The weak results are kept.** The clause about ending the lease comes third for "How do I get out of
+  this early?", and nothing fits "Is there a parking space?". They explain why passages are worth reading
+  better than a perfect example would.
+- **The blackout makes the privacy point at a glance**, and follows the question picked above it.
+
+Details that matter:
+
+- Clauses move with transforms, not by animating the type size, so 30 paragraphs don't reflow on each
+  frame. With reduced motion, nothing moves and the first question is already answered.
+- Very small type is the point of the picture, so a button shows every clause at 16px or more. Screen
+  readers get the full text either way.
+- In the app, a sentence is marked only if it shares at least two words with the answer, and more than
+  half as many as the best sentence found. The first version marked one in most passages, and
+  highlighted noise. It is a word count, and the text beside it says it is not proof.
+- Rebuilding the demo fails if a word the page calls missing ("boiler", "puppy") turns up in the lease.
+
+Not tested: Safari, Firefox, a real screen reader, and sentence marking on real Gemini answers. Marking
+does nothing for languages written without spaces between words.
