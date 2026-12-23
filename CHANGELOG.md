@@ -4,6 +4,16 @@
 
 - **Qdrant connector** (`VECTOR_STORE=qdrant`), against a server or embedded. Optional extra:
   `pip install ragframework[qdrant]`.
+- **Web UI:** new landing page and a redesigned app. `/` shows the landing page until the app has
+  been used in that browser, then opens the chat, which now lives at `/chat`. The landing page is
+  always at `/about`, and `/settings` is now `/status`. The UI no longer loads fonts from Google.
+- **Web UI:** new Stop and New chat buttons, passages beside the answer, basic Markdown, uploads
+  of several files, confirmation before deleting, and an option to remember the API key in a tab.
+- **Fix (web UI):** page numbers were one too low; a connection error discarded the conversation;
+  a rate-limited status check marked a running upload as failed; entering an API key did not retry
+  what had been refused; the app crashed when opened over plain HTTP from another machine.
+- **Fix:** when a client disconnected mid-answer, the model kept generating the whole answer and
+  could hold up other requests until it finished. It now stops.
 
 ## v2.0.0 (2026-12-22)
 

@@ -1,142 +1,165 @@
-import { useState, useRef, useEffect, type FormEvent } from 'react'
-import { PaperPlaneRight } from 'phosphor-react'
-import { useChat } from '../context/ChatContext'
-import { postQuery, ApiError } from '../api/client'
-import MessageBubble from '../components/MessageBubble'
-import ErrorState from '../components/ErrorState'
-import ScrollReveal from '../components/ScrollReveal'
+import { memo, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowUp, Stop } from 'phosphor-react'
+import { useAuth } from '../context/AuthContext'
+import { useChat, type Turn } from '../context/ChatContext'
+import Markdown from '../components/Markdown'
+import Notice from '../components/Notice'
+import Passages from '../components/Passages'
 
 export default function ChatPage() {
-  const chat = useChat()
+  const { turns, isStreaming, ask, retry, stop, newChat } = useChat()
   const [input, setInput] = useState('')
-  const [apiError, setApiError] = useState<string | null>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const abortRef = useRef<AbortController | null>(null)
+  // Follow the answer only while the reader is at the bottom.
+  const following = useRef(true)
 
   useEffect(() => {
-    if (listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight
-    }
-  }, [chat.state.messages])
+    const el = listRef.current
+    // The passages arrive last; scrolling to them would push the answer away.
+    if (el && following.current && turns.at(-1)?.status !== 'done') el.scrollTop = el.scrollHeight
+  }, [turns])
 
-  async function handleSubmit(e?: FormEvent) {
+  function handleScroll() {
+    const el = listRef.current
+    if (el) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+  }
+
+  function handleSubmit(e?: FormEvent) {
     e?.preventDefault()
-    const text = input.trim()
-    if (!text || chat.state.isStreaming) return
-
+    const question = input.trim()
+    if (!question || isStreaming) return
+    following.current = true
     setInput('')
-    setApiError(null)
+    ask(question)
+  }
 
-    chat.addUserMessage(text)
-    const assistantId = crypto.randomUUID()
-    chat.addAssistantMessage(assistantId)
-    chat.setStreaming(true)
-
-    const controller = new AbortController()
-    abortRef.current = controller
-
-    try {
-      await postQuery(
-        { query: text, session_id: chat.state.sessionId },
-        (event) => {
-          switch (event.type) {
-            case 'token':
-              chat.appendToken(assistantId, event.content)
-              break
-            case 'metadata':
-              chat.setSources(assistantId, event.sources, event.cached)
-              break
-            case 'error':
-              chat.setError(assistantId, event.detail)
-              // Unlock the UI immediately — don't wait for the stream to close
-              chat.setStreaming(false)
-              controller.abort()
-              break
-          }
-        },
-        controller.signal,
-      )
-    } catch (err) {
-      if (err instanceof ApiError) {
-        chat.setError(assistantId, err.message)
-      } else if (err instanceof Error && err.name !== 'AbortError') {
-        chat.setError(assistantId, 'Unable to reach the backend server.')
-        setApiError('Unable to reach the backend server. Check that the API is running.')
-      }
-    } finally {
-      chat.setStreaming(false)
-      abortRef.current = null
+  function handleKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault()
+      handleSubmit()
     }
   }
 
-  function handleRetry() {
-    setApiError(null)
-    chat.clearSession()
-  }
+  const last = turns.at(-1)
+  const announcement = !last
+    ? ''
+    : { streaming: 'Answering', done: 'Answer ready', stopped: 'Answer stopped', failed: '' }[last.status]
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col">
-      {apiError ? (
-        <ErrorState
-          message="Connection error"
-          detail="Unable to reach the backend server. Check that the API is running and accessible."
-          onRetry={handleRetry}
-        />
-      ) : chat.state.messages.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center">
-          <ScrollReveal>
-            <div className="text-center max-w-md">
-              <h1 className="font-serif text-3xl tracking-[-0.03em] text-charcoal mb-3">
-                Ask about your documents
-              </h1>
-              <p className="text-muted text-sm leading-relaxed">
-                Connected to your RAG pipeline. Type a question to retrieve and generate answers from your indexed documents.
+    <div className="flex h-full flex-col">
+      <h1 className="sr-only">Chat</h1>
+      <p role="status" className="sr-only">{announcement}</p>
+
+      <div ref={listRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          {turns.length === 0 ? (
+            <div className="max-w-xl pt-[14vh]">
+              <h2 className="text-3xl">What do you want to find?</h2>
+              <p className="mt-3 text-lg text-muted">
+                Answers are written from the PDFs indexed on this server, with the passages that were
+                used shown next to them.
+              </p>
+              <p className="mt-3">
+                Nothing indexed yet? <Link to="/documents" className="link">Add documents</Link>
               </p>
             </div>
-          </ScrollReveal>
+          ) : (
+            turns.map((turn) => <TurnView key={turn.id} turn={turn} canRetry={!isStreaming} onRetry={retry} />)
+          )}
         </div>
-      ) : (
-        <div ref={listRef} className="flex-1 overflow-y-auto px-1">
-          <div className="max-w-3xl mx-auto pt-4">
-            {chat.state.messages.map((msg, i) => (
-              <ScrollReveal key={msg.id} delay={i * 40}>
-                <MessageBubble
-                  role={msg.role}
-                  content={msg.content}
-                  sources={msg.sources}
-                  cached={msg.cached}
-                  error={msg.error}
-                  isStreaming={
-                    msg.role === 'assistant' &&
-                    i === chat.state.messages.length - 1 &&
-                    chat.state.isStreaming
-                  }
-                />
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-      )}
+      </div>
 
-      <div className="border-t border-border bg-canvas pt-4 pb-2">
-        <form onSubmit={handleSubmit} className="max-w-3xl mx-auto flex gap-2">
-          <input
-            type="text"
+      <div className="shrink-0 border-t border-rule bg-paper">
+        <form onSubmit={handleSubmit} className="mx-auto flex max-w-6xl items-end gap-2 px-4 py-3 sm:px-6">
+          {turns.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                newChat()
+                inputRef.current?.focus()
+              }}
+              className="btn"
+            >
+              New chat
+            </button>
+          )}
+          <label htmlFor="question" className="sr-only">Your question</label>
+          <textarea
+            id="question"
+            ref={inputRef}
+            rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask a question..."
-            disabled={chat.state.isStreaming}
-            className="flex-1 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm text-charcoal placeholder:text-muted/50 outline-none transition-colors focus:border-charcoal disabled:opacity-50"
+            onKeyDown={handleKeyDown}
+            placeholder="Ask a question"
+            className="field max-h-40 min-w-0 flex-1 resize-none [field-sizing:content]"
           />
-          <button
-            type="submit"
-            disabled={!input.trim() || chat.state.isStreaming}
-            className="flex items-center gap-2 rounded-lg bg-charcoal px-4 py-2.5 text-sm text-white transition-all duration-200 hover:bg-[#333333] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <PaperPlaneRight size={16} weight="bold" />
-          </button>
+          {isStreaming ? (
+            <button type="button" onClick={stop} className="btn">
+              <Stop size={16} weight="fill" aria-hidden="true" />
+              Stop
+            </button>
+          ) : (
+            <button type="submit" disabled={!input.trim()} className="btn btn-primary">
+              <ArrowUp size={16} weight="bold" aria-hidden="true" />
+              Ask
+            </button>
+          )}
         </form>
       </div>
     </div>
   )
 }
+
+interface TurnProps {
+  turn: Turn
+  canRetry: boolean
+  onRetry: (turn: Turn) => void
+}
+
+const TurnView = memo(function TurnView({ turn, canRetry, onRetry }: TurnProps) {
+  const { askForKey } = useAuth()
+  return (
+    <article className="border-b border-rule py-8 last:border-0">
+      <h2 className="max-w-[44rem] whitespace-pre-wrap text-xl [overflow-wrap:anywhere]">{turn.question}</h2>
+      <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,44rem)_minmax(0,1fr)] lg:gap-10">
+        <div className="space-y-4">
+          {turn.answer && <Markdown text={turn.answer} />}
+          {turn.status === 'streaming' && !turn.answer && (
+            <p className="text-muted">Searching your documents…</p>
+          )}
+          {turn.status === 'done' && !turn.answer && (
+            <p className="text-muted">The model returned an empty answer. Try rephrasing the question.</p>
+          )}
+          {turn.status === 'stopped' && (
+            <p className="text-sm text-muted">
+              Stopped.{' '}
+              {canRetry && (
+                <button type="button" onClick={() => onRetry(turn)} className="link">Ask again</button>
+              )}
+            </p>
+          )}
+          {turn.status === 'failed' && (
+            <Notice
+              actions={
+                <>
+                  {turn.needsKey && (
+                    <button type="button" onClick={askForKey} className="btn btn-small">Enter a key</button>
+                  )}
+                  <button type="button" disabled={!canRetry} onClick={() => onRetry(turn)} className="btn btn-small">
+                    Ask again
+                  </button>
+                </>
+              }
+            >
+              {turn.error}
+            </Notice>
+          )}
+        </div>
+        {turn.passages && <Passages passages={turn.passages} cached={turn.cached} />}
+      </div>
+    </article>
+  )
+})

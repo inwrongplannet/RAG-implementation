@@ -1,133 +1,134 @@
-import { createContext, useContext, useReducer, useCallback, type ReactNode } from 'react'
-import type { SourceChunk } from '../api/client'
+import {
+  createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode,
+} from 'react'
+import { describeError, isAuthError, postQuery, type SourceChunk } from '../api/client'
+import { newId } from '../lib/id'
+import { useAuth } from './AuthContext'
 
-export interface Message {
+export interface Turn {
   id: string
-  role: 'user' | 'assistant'
-  content: string
-  sources?: SourceChunk[]
-  cached?: boolean
-  error?: string
+  question: string
+  answer: string
+  /** null until the server has sent them, at the end of the answer. */
+  passages: SourceChunk[] | null
+  cached: boolean
+  status: 'streaming' | 'done' | 'stopped' | 'failed'
+  error: string | null
+  needsKey: boolean
 }
 
-interface ChatState {
-  sessionId: string
-  messages: Message[]
-  isStreaming: boolean
-}
+type Action =
+  | { type: 'START'; id: string; question: string }
+  | { type: 'TOKEN'; id: string; token: string }
+  | { type: 'PATCH'; id: string; patch: Partial<Turn> }
+  | { type: 'CLEAR' }
 
-type ChatAction =
-  | { type: 'ADD_MESSAGE'; message: Message }
-  | { type: 'APPEND_TOKEN'; messageId: string; token: string }
-  | { type: 'SET_SOURCES'; messageId: string; sources: SourceChunk[]; cached: boolean }
-  | { type: 'SET_ERROR'; messageId: string; error: string }
-  | { type: 'SET_STREAMING'; isStreaming: boolean }
-  | { type: 'CLEAR_SESSION'; sessionId: string }
-
-function chatReducer(state: ChatState, action: ChatAction): ChatState {
+function reducer(turns: Turn[], action: Action): Turn[] {
   switch (action.type) {
-    case 'ADD_MESSAGE':
-      return { ...state, messages: [...state.messages, action.message] }
-    case 'APPEND_TOKEN':
-      return {
-        ...state,
-        messages: state.messages.map((m) =>
-          m.id === action.messageId ? { ...m, content: m.content + action.token } : m,
-        ),
+    case 'START': {
+      const turn: Turn = {
+        id: action.id,
+        question: action.question,
+        answer: '',
+        passages: null,
+        cached: false,
+        status: 'streaming',
+        error: null,
+        needsKey: false,
       }
-    case 'SET_SOURCES':
-      return {
-        ...state,
-        messages: state.messages.map((m) =>
-          m.id === action.messageId ? { ...m, sources: action.sources, cached: action.cached } : m,
-        ),
-      }
-    case 'SET_ERROR':
-      return {
-        ...state,
-        messages: state.messages.map((m) =>
-          m.id === action.messageId ? { ...m, error: action.error } : m,
-        ),
-      }
-    case 'SET_STREAMING':
-      return { ...state, isStreaming: action.isStreaming }
-    case 'CLEAR_SESSION':
-      return { sessionId: action.sessionId, messages: [], isStreaming: false }
-    default:
-      return state
+      // Asking again replaces the failed attempt instead of repeating the question.
+      return turns.some((t) => t.id === action.id)
+        ? turns.map((t) => (t.id === action.id ? turn : t))
+        : [...turns, turn]
+    }
+    case 'TOKEN':
+      return turns.map((t) => (t.id === action.id ? { ...t, answer: t.answer + action.token } : t))
+    case 'PATCH':
+      return turns.map((t) => (t.id === action.id ? { ...t, ...action.patch } : t))
+    case 'CLEAR':
+      return []
   }
 }
 
-function newSessionId(): string {
-  return crypto.randomUUID()
-}
-
 interface ChatContextType {
-  state: ChatState
-  addUserMessage: (content: string) => string
-  addAssistantMessage: (id: string) => void
-  appendToken: (messageId: string, token: string) => void
-  setSources: (messageId: string, sources: SourceChunk[], cached: boolean) => void
-  setError: (messageId: string, error: string) => void
-  setStreaming: (isStreaming: boolean) => void
-  clearSession: () => void
+  turns: Turn[]
+  isStreaming: boolean
+  ask: (question: string) => void
+  retry: (turn: Turn) => void
+  stop: () => void
+  newChat: () => void
 }
 
 const ChatContext = createContext<ChatContextType | null>(null)
 
 export function ChatProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(chatReducer, {
-    sessionId: newSessionId(),
-    messages: [],
-    isStreaming: false,
-  })
+  const { keyVersion } = useAuth()
+  const [turns, dispatch] = useReducer(reducer, [])
+  const sessionId = useRef('')
+  const controller = useRef<AbortController | null>(null)
 
-  const addUserMessage = useCallback((content: string): string => {
-    const id = crypto.randomUUID()
-    dispatch({ type: 'ADD_MESSAGE', message: { id, role: 'user', content } })
-    return id
+  const run = useCallback(async (id: string, question: string) => {
+    const abort = new AbortController()
+    controller.current = abort
+    sessionId.current ||= newId()
+    dispatch({ type: 'START', id, question })
+
+    let finished = false
+    const finish = (patch: Partial<Turn>) => {
+      finished = true
+      dispatch({ type: 'PATCH', id, patch })
+    }
+
+    try {
+      await postQuery(
+        { query: question, session_id: sessionId.current },
+        (event) => {
+          if (event.type === 'token') {
+            dispatch({ type: 'TOKEN', id, token: event.content })
+          } else if (event.type === 'metadata') {
+            finish({ status: 'done', passages: event.sources, cached: event.cached })
+          } else {
+            finish({ status: 'failed', error: event.detail })
+          }
+        },
+        abort.signal,
+      )
+      // The passages always come last, so a stream without them was cut short.
+      if (!finished) {
+        finish({ status: 'failed', error: 'The connection closed before the answer was complete.' })
+      }
+    } catch (err) {
+      if (abort.signal.aborted) finish({ status: 'stopped' })
+      else finish({ status: 'failed', error: describeError(err), needsKey: isAuthError(err) })
+    }
   }, [])
 
-  const addAssistantMessage = useCallback((id: string) => {
-    dispatch({ type: 'ADD_MESSAGE', message: { id, role: 'assistant', content: '' } })
+  const isStreaming = turns.some((t) => t.status === 'streaming')
+
+  const ask = useCallback((question: string) => void run(newId(), question), [run])
+  const retry = useCallback((turn: Turn) => void run(turn.id, turn.question), [run])
+  const stop = useCallback(() => controller.current?.abort(), [])
+  const newChat = useCallback(() => {
+    controller.current?.abort()
+    sessionId.current = ''
+    dispatch({ type: 'CLEAR' })
   }, [])
 
-  const appendToken = useCallback((messageId: string, token: string) => {
-    dispatch({ type: 'APPEND_TOKEN', messageId, token })
-  }, [])
+  // A question that was turned away for want of a key goes out again once there is one.
+  const blocked = useRef<Turn | undefined>(undefined)
+  useEffect(() => {
+    const last = turns.at(-1)
+    blocked.current = last?.needsKey ? last : undefined
+  }, [turns])
+  useEffect(() => {
+    if (keyVersion > 0 && blocked.current) retry(blocked.current)
+  }, [keyVersion, retry])
 
-  const setSources = useCallback((messageId: string, sources: SourceChunk[], cached: boolean) => {
-    dispatch({ type: 'SET_SOURCES', messageId, sources, cached })
-  }, [])
-
-  const setError = useCallback((messageId: string, error: string) => {
-    dispatch({ type: 'SET_ERROR', messageId, error })
-  }, [])
-
-  const setStreaming = useCallback((isStreaming: boolean) => {
-    dispatch({ type: 'SET_STREAMING', isStreaming })
-  }, [])
-
-  const clearSession = useCallback(() => {
-    dispatch({ type: 'CLEAR_SESSION', sessionId: newSessionId() })
-  }, [])
-
-  return (
-    <ChatContext.Provider
-      value={{
-        state,
-        addUserMessage,
-        addAssistantMessage,
-        appendToken,
-        setSources,
-        setError,
-        setStreaming,
-        clearSession,
-      }}
-    >
-      {children}
-    </ChatContext.Provider>
+  const value = useMemo(
+    () => ({ turns, isStreaming, ask, retry, stop, newChat }),
+    [turns, isStreaming, ask, retry, stop, newChat],
   )
+  return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>
 }
 
 export function useChat(): ChatContextType {

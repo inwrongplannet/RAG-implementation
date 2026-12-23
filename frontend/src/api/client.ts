@@ -1,24 +1,47 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
 let _apiKey: string | null = null
-let _onAuthRequired: ((message: string) => void) | null = null
+let _onUnauthorized: (() => void) | null = null
 
 export function setApiKey(key: string | null) {
   _apiKey = key
 }
 
-export function getApiKey(): string | null {
-  return _apiKey
+/** Called when the server rejects a request for lack of a valid key (401).
+ *  A valid key without the right scope (403) is reported by the caller instead,
+ *  because asking for "a key" would not explain the problem. */
+export function onUnauthorized(cb: () => void) {
+  _onUnauthorized = cb
 }
 
-export function onAuthRequired(cb: (message: string) => void) {
-  _onAuthRequired = cb
+async function toApiError(res: Response): Promise<ApiError> {
+  const body = await res.json().catch(() => ({}))
+  if (res.status === 401) _onUnauthorized?.()
+  const detail = typeof body.detail === 'string' ? body.detail : null
+  return new ApiError(res.status, detail ?? `The server answered with error ${res.status}.`)
 }
 
-function handleAuthError(status: number, message: string) {
-  if ((status === 401 || status === 403) && _onAuthRequired) {
-    _onAuthRequired(message)
+/** Turn any failure into a sentence that says what to do next. */
+export function describeError(err: unknown): string {
+  // 502 and 504 come from a proxy that got no answer from the API.
+  if (!(err instanceof ApiError) || err.status === 502 || err.status === 504) {
+    return "Can't reach the API server. Check that it is running, then try again."
   }
+  if (err.status === 401) return 'This server needs a valid API key.'
+  if (err.status === 403) {
+    if (err.message.includes("'ingest'")) {
+      return "Your API key can't manage documents. Use a key with the “ingest” scope."
+    }
+    if (err.message.includes("'query'")) {
+      return "Your API key can't ask questions. Use a key with the “query” scope."
+    }
+  }
+  if (err.status === 429) return 'Too many requests. Wait a minute, then try again.'
+  return err.message
+}
+
+export function isAuthError(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 401 || err.status === 403)
 }
 
 function headers(extra: Record<string, string> = {}): Record<string, string> {
@@ -83,11 +106,6 @@ export interface ReadyResponse {
   llm?: { status: 'ok' | 'not_ready'; detail?: string | null }
 }
 
-export interface ReadyFetchResult {
-  response: ReadyResponse
-  ok: boolean
-}
-
 export type SSEEvent =
   | { type: 'token'; content: string }
   | { type: 'metadata'; sources: SourceChunk[]; cached: boolean }
@@ -110,9 +128,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { ...headers(), ...init?.headers },
   })
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    handleAuthError(res.status, body.detail ?? res.statusText)
-    throw new ApiError(res.status, body.detail ?? res.statusText)
+    throw await toApiError(res)
   }
   return res.json() as Promise<T>
 }
@@ -131,9 +147,7 @@ export async function postQuery(
   })
 
   if (!resp.ok) {
-    const body = await resp.json().catch(() => ({}))
-    handleAuthError(resp.status, body.detail ?? resp.statusText)
-    throw new ApiError(resp.status, body.detail ?? resp.statusText)
+    throw await toApiError(resp)
   }
 
   const reader = resp.body?.getReader()
@@ -153,11 +167,13 @@ export async function postQuery(
     for (const line of lines) {
       const trimmed = line.trim()
       if (!trimmed.startsWith('data: ')) continue
+      let event: SSEEvent
       try {
-        const data = JSON.parse(trimmed.slice(6)) as SSEEvent
-        onEvent(data)
+        event = JSON.parse(trimmed.slice(6)) as SSEEvent
       } catch {
+        continue
       }
+      onEvent(event)
     }
   }
 }
@@ -170,9 +186,7 @@ export async function uploadDocument(file: File): Promise<DocumentUploadResponse
   if (_apiKey) h['Authorization'] = `Bearer ${_apiKey}`
   const res = await fetch(url, { method: 'POST', headers: h, body: form })
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    handleAuthError(res.status, body.detail ?? res.statusText)
-    throw new ApiError(res.status, body.detail ?? res.statusText)
+    throw await toApiError(res)
   }
   return res.json()
 }
@@ -190,19 +204,11 @@ export async function deleteDocument(id: string): Promise<DeleteResponse> {
 }
 
 
-export async function fetchReadyStatus(): Promise<ReadyFetchResult> {
-  const url = `${BASE_URL}/v1/ready`
-  const res = await fetch(url, {
-    headers: headers(),
-  })
-  const body = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    handleAuthError(res.status, body.detail ?? res.statusText)
-  }
-  return {
-    response: body as ReadyResponse,
-    ok: res.ok,
-  }
+/** Readiness. A 503 is a normal answer here: its body says what is not ready. */
+export async function getReady(): Promise<ReadyResponse> {
+  const res = await fetch(`${BASE_URL}/v1/ready`)
+  if (!res.ok && res.status !== 503) throw await toApiError(res)
+  return res.json()
 }
 
 export async function getConfig(): Promise<ConfigResponse> {

@@ -1,0 +1,55 @@
+{
+  "text": "RAG Framework is a distributable RAG orchestration framework you run on your own infrastructure \u2014 never a hosted service.\n\nQuery cache TTL in seconds. Only the first turn of a session is cached, since later answers depend on chat history\n\nThe file name is stored as the document source; indexing the same name again (here or via the API) replaces it.\n\nSwitching stores does not move data, so index your documents again.\n\nSessions belong to API keys, not people. Clients sharing a key can read each other's chat history if they know the session_id, and every key sees the same documents. With AUTH_ENABLED=false there is no isolation at all.\n\nFAISS file locking is single-host only. The lock covers replicas sharing one volume on one host; multi-host replicas need a networked vector store (use Qdrant).",
+  "chunks": [
+    [
+      0,
+      121
+    ],
+    [
+      123,
+      237
+    ],
+    [
+      239,
+      419
+    ],
+    [
+      421,
+      619
+    ],
+    [
+      571,
+      640
+    ],
+    [
+      642,
+      802
+    ]
+  ],
+  "questions": [
+    {
+      "q": "What happens if I index the same file name twice?",
+      "hits": [
+        2,
+        5
+      ]
+    },
+    {
+      "q": "Can someone else read my chat history?",
+      "hits": [
+        3,
+        1
+      ]
+    },
+    {
+      "q": "Can I run replicas on more than one host?",
+      "hits": [
+        5,
+        4
+      ]
+    }
+  ],
+  "chunkSize": 200,
+  "chunkOverlap": 50,
+  "topK": 2
+}
