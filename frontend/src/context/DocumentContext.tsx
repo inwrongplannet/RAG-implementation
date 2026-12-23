@@ -16,12 +16,15 @@ export interface Upload {
   error: string | null
   /** False when sending the same file again could not help. */
   canRetry: boolean
+  /** Refused for want of a key, so it goes out again once one is entered. */
+  needsKey: boolean
 }
 
 type Action =
   | { type: 'ADD'; uploads: Upload[] }
   | { type: 'PATCH'; id: string; patch: Partial<Upload> }
   | { type: 'CLEAR_FINISHED' }
+  | { type: 'RESEND_REFUSED' }
 
 function reducer(uploads: Upload[], action: Action): Upload[] {
   switch (action.type) {
@@ -31,6 +34,8 @@ function reducer(uploads: Upload[], action: Action): Upload[] {
       return uploads.map((u) => (u.id === action.id ? { ...u, ...action.patch } : u))
     case 'CLEAR_FINISHED':
       return uploads.filter((u) => u.status !== 'done' && u.status !== 'failed')
+    case 'RESEND_REFUSED':
+      return uploads.map((u) => (u.needsKey ? { ...u, status: 'waiting', error: null, needsKey: false } : u))
   }
 }
 
@@ -101,13 +106,15 @@ export function DocumentProvider({ children }: { children: ReactNode }) {
             await sleep(BACKOFF_MS)
             continue
           }
-          patch({ status: 'failed', error: describeError(err) })
+          patch({ status: 'failed', error: describeError(err), needsKey: isAuthError(err) })
           return
         }
       }
     },
     [refresh],
   )
+
+  useEffect(() => dispatch({ type: 'RESEND_REFUSED' }), [keyVersion])
 
   // Send one file at a time.
   const next = uploads.some((u) => u.status === 'sending')
@@ -174,13 +181,14 @@ export function DocumentProvider({ children }: { children: ReactNode }) {
           status: isPdf ? 'waiting' : 'failed',
           error: isPdf ? null : 'Not a PDF. Only PDF files can be indexed.',
           canRetry: isPdf,
+          needsKey: false,
         }
       }),
     })
   }, [])
 
   const retryUpload = useCallback((id: string) => {
-    dispatch({ type: 'PATCH', id, patch: { status: 'waiting', error: null, jobId: null } })
+    dispatch({ type: 'PATCH', id, patch: { status: 'waiting', error: null, jobId: null, needsKey: false } })
   }, [])
 
   const clearFinished = useCallback(() => dispatch({ type: 'CLEAR_FINISHED' }), [])

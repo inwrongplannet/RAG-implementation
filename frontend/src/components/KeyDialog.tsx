@@ -39,7 +39,7 @@ export default function KeyDialog({ rejected, onSubmit, onClose }: Props) {
       <p className="mt-2 text-muted">
         {rejected
           ? 'Check for missing characters, or ask whoever runs this server for a current key.'
-          : 'It is one of the keys in API_KEYS on this server, not your Gemini key.'}
+          : "Whoever runs this server can give you one. If that's you, it's a key from API_KEYS, not your Gemini key."}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-5">

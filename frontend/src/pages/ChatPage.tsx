@@ -1,37 +1,33 @@
-import { memo, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { memo, useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUp, Stop } from 'phosphor-react'
+import { ArrowUp, Plus, Stop } from 'phosphor-react'
 import { useAuth } from '../context/AuthContext'
 import { useChat, type Turn } from '../context/ChatContext'
 import Markdown from '../components/Markdown'
 import Notice from '../components/Notice'
 import Passages from '../components/Passages'
+import { useTitle } from '../lib/useTitle'
 
 export default function ChatPage() {
-  const { turns, isStreaming, ask, retry, stop, newChat } = useChat()
-  const [input, setInput] = useState('')
+  useTitle('Chat')
+  const { turns, isStreaming, draft, setDraft, ask, retry, stop, newChat } = useChat()
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  // Follow the answer only while the reader is at the bottom.
-  const following = useRef(true)
+  const last = turns.at(-1)
 
-  useEffect(() => {
-    const el = listRef.current
-    // The passages arrive last; scrolling to them would push the answer away.
-    if (el && following.current && turns.at(-1)?.status !== 'done') el.scrollTop = el.scrollHeight
-  }, [turns])
-
-  function handleScroll() {
-    const el = listRef.current
-    if (el) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
-  }
+  // Put the newest question at the top and leave it there: the answer is then read
+  // from its start, with its passages in view, however long or fast it comes in.
+  useLayoutEffect(() => {
+    const list = listRef.current
+    const article = list?.querySelector('article:last-of-type')
+    if (list && article) list.scrollTop += article.getBoundingClientRect().top - list.getBoundingClientRect().top
+  }, [last?.id])
 
   function handleSubmit(e?: FormEvent) {
     e?.preventDefault()
-    const question = input.trim()
+    const question = draft.trim()
     if (!question || isStreaming) return
-    following.current = true
-    setInput('')
+    setDraft('')
     ask(question)
   }
 
@@ -42,7 +38,6 @@ export default function ChatPage() {
     }
   }
 
-  const last = turns.at(-1)
   const announcement = !last
     ? ''
     : { streaming: 'Answering', done: 'Answer ready', stopped: 'Answer stopped', failed: '' }[last.status]
@@ -52,7 +47,7 @@ export default function ChatPage() {
       <h1 className="sr-only">Chat</h1>
       <p role="status" className="sr-only">{announcement}</p>
 
-      <div ref={listRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto [container-type:size]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           {turns.length === 0 ? (
             <div className="max-w-xl pt-[14vh]">
@@ -80,9 +75,10 @@ export default function ChatPage() {
                 newChat()
                 inputRef.current?.focus()
               }}
-              className="btn"
+              className="btn px-2.5 sm:px-4"
             >
-              New chat
+              <Plus size={16} weight="bold" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">New chat</span>
             </button>
           )}
           <label htmlFor="question" className="sr-only">Your question</label>
@@ -90,8 +86,8 @@ export default function ChatPage() {
             id="question"
             ref={inputRef}
             rows={1}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ask a question"
             className="field max-h-40 min-w-0 flex-1 resize-none [field-sizing:content]"
@@ -102,7 +98,7 @@ export default function ChatPage() {
               Stop
             </button>
           ) : (
-            <button type="submit" disabled={!input.trim()} className="btn btn-primary">
+            <button type="submit" disabled={!draft.trim()} className="btn btn-primary">
               <ArrowUp size={16} weight="bold" aria-hidden="true" />
               Ask
             </button>
@@ -122,7 +118,7 @@ interface TurnProps {
 const TurnView = memo(function TurnView({ turn, canRetry, onRetry }: TurnProps) {
   const { askForKey } = useAuth()
   return (
-    <article className="border-b border-rule py-8 last:border-0">
+    <article className="border-b border-rule py-8 last:min-h-[100cqh] last:border-0">
       <h2 className="max-w-[44rem] whitespace-pre-wrap text-xl [overflow-wrap:anywhere]">{turn.question}</h2>
       <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,44rem)_minmax(0,1fr)] lg:gap-10">
         <div className="space-y-4">

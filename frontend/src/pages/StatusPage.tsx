@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { describeError, getConfig, getReady, type ConfigResponse, type ReadyResponse } from '../api/client'
 import Notice from '../components/Notice'
 import { useAuth } from '../context/AuthContext'
+import { useTitle } from '../lib/useTitle'
 
 type Health = { tone: 'ok' | 'error' | 'unknown'; text: string }
 
@@ -23,6 +24,7 @@ function llmHealth(ready: ReadyResponse): Health {
 }
 
 export default function StatusPage() {
+  useTitle('Status')
   const { hasKey, askForKey, forgetKey } = useAuth()
   const [data, setData] = useState<{ config: ConfigResponse; ready: ReadyResponse } | null>(null)
   const [error, setError] = useState<string | null>(null)

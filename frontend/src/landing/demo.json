@@ -1,55 +1,33 @@
 {
-  "text": "RAG Framework is a distributable RAG orchestration framework you run on your own infrastructure \u2014 never a hosted service.\n\nQuery cache TTL in seconds. Only the first turn of a session is cached, since later answers depend on chat history\n\nThe file name is stored as the document source; indexing the same name again (here or via the API) replaces it.\n\nSwitching stores does not move data, so index your documents again.\n\nSessions belong to API keys, not people. Clients sharing a key can read each other's chat history if they know the session_id, and every key sees the same documents. With AUTH_ENABLED=false there is no isolation at all.\n\nFAISS file locking is single-host only. The lock covers replicas sharing one volume on one host; multi-host replicas need a networked vector store (use Qdrant).",
   "chunks": [
-    [
-      0,
-      121
-    ],
-    [
-      123,
-      237
-    ],
-    [
-      239,
-      419
-    ],
-    [
-      421,
-      619
-    ],
-    [
-      571,
-      640
-    ],
-    [
-      642,
-      802
-    ]
+    "Notice. The tenant may end this lease by giving 30 days' notice in writing. The landlord must give 60 days.",
+    "Pets. One cat or small dog is allowed with the landlord's written permission. The tenant pays for any damage it causes.",
+    "Repairs. The landlord repairs the heating, plumbing and wiring. The tenant reports faults within three days and replaces light bulbs.",
+    "Rent. Rent of 900 is due on the first of each month. After five days a late fee of 25 is added.",
+    "Deposit. The deposit is returned within 21 days of moving out, less the cost of any damage beyond normal wear."
   ],
   "questions": [
     {
-      "q": "What happens if I index the same file name twice?",
+      "q": "How much notice do I have to give?",
+      "hits": [
+        0,
+        3
+      ]
+    },
+    {
+      "q": "Can I keep a dog?",
+      "hits": [
+        1,
+        4
+      ]
+    },
+    {
+      "q": "Who fixes the boiler?",
       "hits": [
         2,
-        5
-      ]
-    },
-    {
-      "q": "Can someone else read my chat history?",
-      "hits": [
-        3,
         1
-      ]
-    },
-    {
-      "q": "Can I run replicas on more than one host?",
-      "hits": [
-        5,
-        4
       ]
     }
   ],
-  "chunkSize": 200,
-  "chunkOverlap": 50,
-  "topK": 2
+  "chunkSize": 200
 }

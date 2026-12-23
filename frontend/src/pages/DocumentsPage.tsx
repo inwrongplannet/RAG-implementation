@@ -4,6 +4,7 @@ import Dropzone from '../components/Dropzone'
 import Notice from '../components/Notice'
 import { useAuth } from '../context/AuthContext'
 import { useDocuments, type Upload } from '../context/DocumentContext'
+import { useTitle } from '../lib/useTitle'
 
 const STATUS_LABEL: Record<Upload['status'], string> = {
   waiting: 'Waiting',
@@ -15,6 +16,7 @@ const STATUS_LABEL: Record<Upload['status'], string> = {
 }
 
 export default function DocumentsPage() {
+  useTitle('Documents')
   const { keyVersion, askForKey } = useAuth()
   const {
     documents, loading, error, needsKey, uploads, refresh, addFiles, retryUpload, clearFinished, remove,

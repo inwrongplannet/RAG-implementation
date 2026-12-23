@@ -1,11 +1,18 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Logo from '../components/Logo'
+import { useTitle } from '../lib/useTitle'
 import MarkedPage from './MarkedPage'
 
 const REPO = 'https://github.com/inwrongplannet/RAG-implementation'
 
 export default function LandingPage() {
+  useTitle()
+  useEffect(() => {
+    // This page loads after the browser has already looked for the #section.
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
+  }, [])
+
   return (
     <>
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
@@ -21,9 +28,9 @@ export default function LandingPage() {
           <h1 className="max-w-4xl text-[clamp(2.25rem,6vw,4rem)] leading-[1.08] tracking-[-0.02em]">
             Ask your PDFs. See the passages behind the answer.
           </h1>
-          <p className="mt-5 max-w-2xl text-lg text-muted sm:text-xl">
-            An open-source RAG backend and web UI you run yourself, with FAISS or Qdrant for search and
-            Google Gemini for the answers.
+          <p className="mt-5 max-w-2xl text-pretty text-lg text-muted sm:text-xl">
+            Upload PDFs, ask a question, and read the answer next to the text it was based on. Open
+            source, on your own server, with Google Gemini writing the answers.
           </p>
           <div className="mt-7 mb-14 flex flex-wrap gap-3">
             <Link to="/chat" className="btn btn-primary">Open the app</Link>

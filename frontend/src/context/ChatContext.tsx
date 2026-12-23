@@ -1,5 +1,5 @@
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode,
 } from 'react'
 import { describeError, isAuthError, postQuery, type SourceChunk } from '../api/client'
 import { newId } from '../lib/id'
@@ -53,6 +53,9 @@ function reducer(turns: Turn[], action: Action): Turn[] {
 interface ChatContextType {
   turns: Turn[]
   isStreaming: boolean
+  /** The question being typed. Kept here so that it survives a look at another page. */
+  draft: string
+  setDraft: (text: string) => void
   ask: (question: string) => void
   retry: (turn: Turn) => void
   stop: () => void
@@ -64,6 +67,7 @@ const ChatContext = createContext<ChatContextType | null>(null)
 export function ChatProvider({ children }: { children: ReactNode }) {
   const { keyVersion } = useAuth()
   const [turns, dispatch] = useReducer(reducer, [])
+  const [draft, setDraft] = useState('')
   const sessionId = useRef('')
   const controller = useRef<AbortController | null>(null)
 
@@ -125,8 +129,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, [keyVersion, retry])
 
   const value = useMemo(
-    () => ({ turns, isStreaming, ask, retry, stop, newChat }),
-    [turns, isStreaming, ask, retry, stop, newChat],
+    () => ({ turns, isStreaming, draft, setDraft, ask, retry, stop, newChat }),
+    [turns, isStreaming, draft, ask, retry, stop, newChat],
   )
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>
 }
