@@ -46,3 +46,12 @@ def test_abandoned_stream_stops_the_model_and_saves_nothing():
     gc.collect()
     assert llm.pulled <= 3
     assert history.messages == []
+
+
+def test_stream_reports_the_earlier_turns_in_the_prompt():
+    llm = GenericFakeChatModel(messages=iter([AIMessage(content=a) for a in "abc"]))
+    history = InMemoryChatMessageHistory()
+    retriever = RunnableLambda(lambda _: [])
+    chain = build_rag_chain(llm, retriever, get_session_history=lambda _sid: history)
+    turns = [list(chain.stream({"input": "q"}, CONFIG))[0]["history_turns"] for _ in "abc"]
+    assert turns == [0, 1, 2]

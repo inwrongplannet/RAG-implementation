@@ -14,22 +14,18 @@ function keywords(text: string): Set<string> {
   )
 }
 
-export interface Span {
-  start: number
-  end: number
-}
-
 const LONGEST = 400
 
-/** For each passage, the sentence sharing the most words with the answer, or null.
- *  Passages about one subject all repeat a few words, so a sentence needs at least
- *  two shared words and over half as many as the best one found in any passage.
- *  A plain word count: a hint about where to start reading, not evidence that the
- *  sentence backs the answer. */
-export function sharedSentences(passages: string[], answer: string): (Span | null)[] {
+/** For each passage, where its short preview should start: at the sentence sharing
+ *  the most words with the answer, or 0 for the beginning. Passages about one subject
+ *  all repeat a few words, so a sentence needs at least two shared words and over half
+ *  as many as the best one found in any passage.
+ *  Don't highlight the result: when the model says it found nothing, the sentence
+ *  closest in wording can look like support for an answer that isn't there. */
+export function previewStarts(passages: string[], answer: string): number[] {
   const wanted = keywords(answer)
   const best = passages.map((passage) => {
-    let span: Span = { start: 0, end: 0 }
+    let start = 0
     let most = 0
     for (const match of passage.matchAll(/\S[\s\S]*?(?:[.!?](?=\s|$)|(?=\n\s*\n)|$)/g)) {
       // A "sentence" this long is a table or a list without full stops.
@@ -37,11 +33,11 @@ export function sharedSentences(passages: string[], answer: string): (Span | nul
       const shared = [...keywords(match[0])].filter((w) => wanted.has(w)).length
       if (shared > most) {
         most = shared
-        span = { start: match.index, end: match.index + match[0].trimEnd().length }
+        start = match.index
       }
     }
-    return { span, most }
+    return { start, most }
   })
   const top = Math.max(...best.map((b) => b.most))
-  return best.map(({ span, most }) => (most >= 2 && most > top / 2 ? span : null))
+  return best.map(({ start, most }) => (most >= 2 && most > top / 2 ? start : 0))
 }

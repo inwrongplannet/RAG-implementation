@@ -18,7 +18,7 @@ design, and a Critic, who attacked it. This records what was contested and why i
 
 - **The landing page shares the app's state.** Both wanted it outside. Then clicking the logo would
   have erased the conversation and any running uploads. It still makes no API calls.
-- **One backend change.** Both wanted none. Testing Stop showed that an abandoned answer kept
+- **One backend change** in the first version. Both wanted none. Testing Stop showed that an abandoned answer kept
   generating to the end and delayed the next question by about 12 seconds. See
   `ragframework/core/generation.py`.
 
@@ -63,39 +63,57 @@ Not tested: answers from the real Gemini model, a real screen reader, and Safari
 
 ## Creative pass: the fine print
 
-The UI was clear but could have belonged to any product. A third session looked for one idea that only
-this product could use. The result replaces the five-clause lease and the previous headline.
+The UI was clear but could have belonged to any product. A Creative session looked for one idea that only
+this product could use and built a first version (`7ace9f6`). It then debated that version with the Critic
+in two rounds, and what is described here is the result.
 
 | Idea | Verdict |
 |---|---|
-| **Type set by relevance.** A whole lease in fine print. Ask a question, and each clause grows with its search closeness | **Chosen** as the main idea |
-| **What the model sees.** The same lease with everything that isn't sent blacked out | **Chosen**, for the privacy section |
-| **Start reading here.** In the app, mark the sentence in a passage whose wording is closest to the answer | **Chosen**, so that the idea continues past the landing page |
+| **Type set by relevance.** A whole lease in fine print. Ask a question, and each clause's type follows its search closeness | **Chosen** as the main idea |
+| **What the model gets.** The same lease with everything that isn't sent blacked out | **Chosen** for the privacy section, and carried into the app as a line under each finished answer |
+| **Start reading here.** In the app, mark the sentence in a passage whose wording is closest to the answer | Built, then **cut** to its useful half: the preview starts there, unmarked |
 | Threads drawn from the answer to its passages, like an evidence board | Rejected: it claims citations. The model is given passages; it doesn't say which it used |
-| Passages cut out of the page as paper slips | Rejected: charming, but it hides where in the document they came from |
-| A map of passages scattered around the question | Rejected: shows distance, but nobody can read a dot |
-| Live search in the visitor's browser | Rejected: a model download of many megabytes on the landing page |
+| Passages cut out of the page as paper slips | Rejected: it hides where in the document they came from |
+| A map of passages scattered around the question | Rejected: nobody can read a dot |
+| Live search in the visitor's browser | Rejected: a model download of many megabytes |
 | A book edge with tabs where the passages sit | Rejected: the API doesn't return a document's page count, so the positions would be invented |
 
-Why these three:
+### The debate
 
-- **The type sizes are data.** They come from the distances in the framework's own FAISS index, on one
-  scale for every question. A question the lease can't answer therefore leaves everything small.
-- **The weak results are kept.** The clause about ending the lease comes third for "How do I get out of
-  this early?", and nothing fits "Is there a parking space?". They explain why passages are worth reading
-  better than a perfect example would.
-- **The blackout makes the privacy point at a glance**, and follows the question picked above it.
+| Critic's objection to the first version | Outcome |
+|---|---|
+| The page said nothing grew for "Is there a parking space?" because nothing was close. The measurements said the opposite: those matches score closer (1.47 to 1.55) than the clause that answers "How do I get out of this early?" (1.72) | Conceded. The note now says exactly that. The scale was not retuned to make the old claim true |
+| Marking a sentence by shared words highlights support-looking text when the model says it found nothing, and yellow stops meaning "text the retriever returned" | Conceded. No language-independent way to keep it quiet on refusals was found |
+| "The sizes are data" was false for the matches, which were held at 16px or more | Conceded. The minimum for matches is gone. All 30 clauses follow one rule |
+| The effect of picking a question was off screen, entirely so on a phone | Conceded. Questions stay beside the lease on wide screens. On small ones, runs of clauses that don't match fold into a strip with their number |
+| The app got none of the idea | Accepted: "Sent to the language model: your question, 5 passages and 2 earlier turns." |
+| 9px type, with the way out of it below the lease | Conceded. The minimum is 11px and the button comes first |
+| The first question picked itself after a second, moving the page while people read | Conceded. The page loads answered, and moves only when someone picks |
 
-Details that matter:
+The Creative changed one of the Critic's fixes: the browser can't know how many earlier turns were sent
+(a restart empties the history, and another key has its own), so the API now says so in `history_turns`.
+The Critic agreed, and asked that it be counted from the prompt itself, not from a second read of the
+history.
 
+The Critic first held that the blackout was the stronger idea and the type the better spectacle. The
+Creative kept the type as the opening, because "what does this do?" comes before "what leaves my
+server?". The Critic withdrew the point, so nothing stayed disputed.
+
+### Rules to keep
+
+- **Close is not right.** Don't suggest that distance shows whether a question can be answered.
+- If a match becomes too small to read, raise the scale for every clause, not only for matches.
+- After rebuilding the demo, check the handwritten answers and notes against the new output. The script
+  only checks that the words the page calls missing ("boiler", "puppy") are not in the lease.
+- The line under an answer is about the language model only. Optional tracing is a separate path, so
+  never write "nothing left this server". Without `history_turns`, it says "any earlier turns", so that
+  the list doesn't look complete. Stopped and failed answers have no line, because what was sent for
+  them never reaches the browser.
 - Clauses move with transforms, not by animating the type size, so 30 paragraphs don't reflow on each
-  frame. With reduced motion, nothing moves and the first question is already answered.
-- Very small type is the point of the picture, so a button shows every clause at 16px or more. Screen
-  readers get the full text either way.
-- In the app, a sentence is marked only if it shares at least two words with the answer, and more than
-  half as many as the best sentence found. The first version marked one in most passages, and
-  highlighted noise. It is a word count, and the text beside it says it is not proof.
-- Rebuilding the demo fails if a word the page calls missing ("boiler", "puppy") turns up in the lease.
+  frame. With reduced motion, nothing moves.
 
-Not tested: Safari, Firefox, a real screen reader, and sentence marking on real Gemini answers. Marking
-does nothing for languages written without spaces between words.
+Left alone: Documents and the empty chat page. Neither session had an honest idea for them, and
+decoration would be worse.
+
+Not tested: Safari, Firefox, a real screen reader, and preview starts on real Gemini answers. Previews
+start at the beginning for languages written without spaces between words.

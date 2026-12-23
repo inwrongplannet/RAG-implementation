@@ -109,6 +109,19 @@ export default function ChatPage() {
   )
 }
 
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+
+/** Only about the language model: tracing, if the operator turns it on, is separate. */
+function whatWasSent({ cached, passages, historyTurns }: Turn): string {
+  if (cached) return 'Nothing was sent to the language model. This answer came from the cache.'
+  const sent = ['your question']
+  if (passages?.length) sent.push(count(passages.length, 'passage'))
+  // An older server doesn't say how many, so don't let the list look complete.
+  if (historyTurns === null) sent.push('any earlier turns of this chat')
+  else if (historyTurns > 0) sent.push(count(historyTurns, 'earlier turn'))
+  return `Sent to the language model: ${new Intl.ListFormat('en-GB').format(sent)}.`
+}
+
 interface TurnProps {
   turn: Turn
   canRetry: boolean
@@ -129,6 +142,7 @@ const TurnView = memo(function TurnView({ turn, canRetry, onRetry }: TurnProps) 
           {turn.status === 'done' && !turn.answer && (
             <p className="text-muted">The model returned an empty answer. Try rephrasing the question.</p>
           )}
+          {turn.status === 'done' && <p className="text-sm text-muted">{whatWasSent(turn)}</p>}
           {turn.status === 'stopped' && (
             <p className="text-sm text-muted">
               Stopped.{' '}

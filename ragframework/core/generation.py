@@ -25,8 +25,8 @@ class ConversationalRagChain:
     history passing: the history store stays whatever ``get_session_history``
     returns (our ``memory/`` backends). The session is chosen with
     ``config={"configurable": {"session_id": ...}}`` exactly as before, and
-    ``stream`` yields ``{"context": [...]}`` then ``{"answer": <token>}``
-    chunks like the old chain did.
+    ``stream`` yields ``{"context": [...], "history_turns": n}``, where n is the
+    number of earlier turns in the prompt, then ``{"answer": <token>}`` chunks.
     """
 
     def __init__(
@@ -79,7 +79,8 @@ class ConversationalRagChain:
     def stream(self, input: dict[str, Any], config: dict | None = None) -> Iterator[dict]:
         query = input["input"]
         history, docs, payload = self._prepare(query, config)
-        yield {"context": docs}
+        # Counted from the prompt itself: the stored history can change meanwhile.
+        yield {"context": docs, "history_turns": len(payload["chat_history"]) // 2}
         parts: list[str] = []
         # Take the text here instead of piping into StrOutputParser: closing a piped
         # stream early makes LangChain read the model's answer to its end, so an

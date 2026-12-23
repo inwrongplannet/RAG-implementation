@@ -108,7 +108,7 @@ export interface ReadyResponse {
 
 export type SSEEvent =
   | { type: 'token'; content: string }
-  | { type: 'metadata'; sources: SourceChunk[]; cached: boolean }
+  | { type: 'metadata'; sources: SourceChunk[]; cached: boolean; history_turns?: number | null }
   | { type: 'error'; detail: string }
 
 export class ApiError extends Error {

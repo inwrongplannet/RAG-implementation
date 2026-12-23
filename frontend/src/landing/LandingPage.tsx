@@ -10,7 +10,7 @@ const REPO = 'https://github.com/inwrongplannet/RAG-implementation'
 export default function LandingPage() {
   useTitle()
   // The question picked in the lease also decides what the privacy section shows.
-  const [picked, setPicked] = useState<number | null>(null)
+  const [picked, setPicked] = useState(0)
   useEffect(() => {
     // This page loads after the browser has already looked for the #section.
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
@@ -50,7 +50,7 @@ export default function LandingPage() {
 
         <Section title="What stays with you, and what doesn't">
           <div className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-            <WhatGeminiGets picked={picked ?? 0} />
+            <WhatGeminiGets picked={picked} />
             <div className="space-y-10">
               <div>
                 <h3 className="text-lg">Goes to Google Gemini with each question</h3>
@@ -112,7 +112,7 @@ VECTOR_STORE_CONFIG__URL=http://localhost:6333`}</Code>
 data: {"type": "token", "content": "Thirty"}
 data: {"type": "token", "content": " days."}
 data: {"type": "metadata", "sources": [...],
-       "cached": false}`}</Code>
+       "cached": false, "history_turns": 0}`}</Code>
             </div>
             <div className="min-w-0">
               <h3 className="text-lg">Terminal</h3>

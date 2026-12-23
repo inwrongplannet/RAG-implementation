@@ -20,7 +20,8 @@ export default function WhatGeminiGets({ picked }: { picked: number }) {
       </div>
       <figcaption className="mt-3 text-sm text-muted">
         The same sample lease. The other {demo.chunks.length - hits.length} clauses, blacked out here,
-        aren't sent with this question.
+        aren't sent with this question. In the app, each finished answer says how many passages and earlier
+        turns were sent for it.
       </figcaption>
     </figure>
   )

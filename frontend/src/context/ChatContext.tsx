@@ -12,6 +12,8 @@ export interface Turn {
   /** null until the server has sent them, at the end of the answer. */
   passages: SourceChunk[] | null
   cached: boolean
+  /** Earlier turns the model was sent, as counted by the server; null if it didn't say. */
+  historyTurns: number | null
   status: 'streaming' | 'done' | 'stopped' | 'failed'
   error: string | null
   needsKey: boolean
@@ -32,6 +34,7 @@ function reducer(turns: Turn[], action: Action): Turn[] {
         answer: '',
         passages: null,
         cached: false,
+        historyTurns: null,
         status: 'streaming',
         error: null,
         needsKey: false,
@@ -90,7 +93,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           if (event.type === 'token') {
             dispatch({ type: 'TOKEN', id, token: event.content })
           } else if (event.type === 'metadata') {
-            finish({ status: 'done', passages: event.sources, cached: event.cached })
+            finish({
+              status: 'done',
+              passages: event.sources,
+              cached: event.cached,
+              historyTurns: event.history_turns ?? null,
+            })
           } else {
             finish({ status: 'failed', error: event.detail })
           }

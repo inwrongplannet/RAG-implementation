@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CaretDown } from 'phosphor-react'
 import type { SourceChunk } from '../api/client'
-import { sharedSentences, type Span } from '../lib/sharedSentences'
+import { previewStarts } from '../lib/previewStarts'
 
 interface Props {
   passages: SourceChunk[]
@@ -19,21 +19,16 @@ export default function Passages({ passages, answer, cached }: Props) {
       </p>
     )
   }
-  const sentences = sharedSentences(passages.map((p) => p.text), answer)
+  const starts = previewStarts(passages.map((p) => p.text), answer)
   return (
     <section aria-label="Retrieved passages">
       <h3 className="text-sm">
         Retrieved passages
         {cached && <span className="font-normal text-muted"> (cached answer)</span>}
       </h3>
-      {sentences.some(Boolean) && (
-        <p className="mt-1 text-sm text-muted">
-          Marked: where the wording is closest to the answer. A place to start reading, not proof.
-        </p>
-      )}
       <ol className="mt-2 space-y-2">
         {passages.map((p, i) => (
-          <Passage key={i} passage={p} sentence={sentences[i]} />
+          <Passage key={i} passage={p} previewStart={starts[i]} />
         ))}
       </ol>
     </section>
@@ -42,16 +37,13 @@ export default function Passages({ passages, answer, cached }: Props) {
 
 interface PassageProps {
   passage: SourceChunk
-  sentence: Span | null
+  previewStart: number
 }
 
-function Passage({ passage, sentence }: PassageProps) {
+function Passage({ passage, previewStart }: PassageProps) {
   const [open, setOpen] = useState(false)
   // PDF page indexes from the API start at 0; people count from 1.
   const page = passage.page === null ? null : `page ${passage.page + 1}`
-  const { start, end } = sentence ?? { start: 0, end: 0 }
-  const marked = passage.text.slice(start, end)
-  const rest = passage.text.slice(end)
 
   return (
     <li className="border-l-4 border-marker bg-paper text-sm">
@@ -70,20 +62,13 @@ function Passage({ passage, sentence }: PassageProps) {
         </span>
         {!open && (
           <span className="mt-1 line-clamp-2 text-muted [overflow-wrap:anywhere]">
-            {start > 0 && '… '}
-            {marked && <mark className="marked marked-draw">{marked}</mark>}
-            {rest}
+            {previewStart > 0 && '… '}
+            {passage.text.slice(previewStart)}
           </span>
         )}
       </button>
       {/* Outside the button, so that it can be selected and copied. */}
-      {open && (
-        <p className="whitespace-pre-wrap px-3 pt-1 pb-3 [overflow-wrap:anywhere]">
-          {passage.text.slice(0, start)}
-          {marked && <mark className="marked">{marked}</mark>}
-          {rest}
-        </p>
-      )}
+      {open && <p className="whitespace-pre-wrap px-3 pt-1 pb-3 [overflow-wrap:anywhere]">{passage.text}</p>}
     </li>
   )
 }
