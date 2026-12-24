@@ -23,7 +23,7 @@ RAG Framework is a **distributable RAG orchestration framework** you run on your
 - Configurable caching, session memory, auth, rate limiting
 - Async ingestion pipeline (RQ + Redis)
 - OpenTelemetry observability (metrics, tracing, structured logging)
-- A reference React frontend
+- A web UI: chat with the retrieved passages beside each answer, document management, server status, and a landing page
 - Containerized deployment (Docker + docker-compose)
 
 ## Quickstart
@@ -94,6 +94,9 @@ npm run dev
 ```
 
 The frontend application is now running at `http://localhost:5173`. Open this URL in your browser to interact with the RAG Framework.
+
+The first visit shows a landing page; once you have opened the app, `/` goes straight to the chat.
+The landing page stays available at `/about`. The other pages are `/chat`, `/documents` and `/status`.
 
 ---
 
@@ -223,8 +226,12 @@ The query endpoint streams [Server-Sent Events](https://html.spec.whatwg.org/mul
 ```
 data: {"type": "token", "content": "The answer begins..."}
 data: {"type": "token", "content": " and continues."}
-data: {"type": "metadata", "sources": [...], "cached": false}
+data: {"type": "metadata", "sources": [...], "cached": false, "history_turns": 0}
 ```
+
+`history_turns` is the number of earlier questions and answers of the session that were sent to the
+language model along with the question and the passages in `sources`. When `cached` is true, nothing was
+sent.
 
 ## CLI
 

@@ -46,8 +46,15 @@ def _sse_token(content: str) -> str:
     return f"data: {json.dumps({'type': 'token', 'content': content})}\n\n"
 
 
-def _sse_metadata(sources: list[dict], cached: bool) -> str:
-    return f"data: {json.dumps({'type': 'metadata', 'sources': sources, 'cached': cached})}\n\n"
+def _sse_metadata(sources: list[dict], cached: bool, history_turns: int | None) -> str:
+    """``history_turns`` is how many earlier turns the model was sent for this answer."""
+    event = {
+        "type": "metadata",
+        "sources": sources,
+        "cached": cached,
+        "history_turns": history_turns,
+    }
+    return f"data: {json.dumps(event)}\n\n"
 
 
 def _sse_error(detail: str) -> str:
@@ -101,7 +108,7 @@ def _check_token_budget(
 
 def _cached_stream(data: dict) -> Iterator[str]:
     yield _sse_token(data.get("answer", ""))
-    yield _sse_metadata(data.get("sources", []), cached=True)
+    yield _sse_metadata(data.get("sources", []), cached=True, history_turns=0)
 
 
 def _generation_stream(
@@ -117,6 +124,7 @@ def _generation_stream(
 ) -> Iterator[str]:
     """Yield SSE events while streaming from the LLM chain, then cache."""
     answer_parts = []
+    history_turns = None
     t0 = time.monotonic()
     tracer = get_tracer()
 
@@ -129,6 +137,7 @@ def _generation_stream(
                     {"input": query},
                     config={"configurable": {"session_id": session_id}},
                 ):
+                    history_turns = chunk.get("history_turns", history_turns)
                     token = chunk.get("answer", "")
                     if token:
                         yield _sse_token(token)
@@ -138,6 +147,7 @@ def _generation_stream(
                 {"input": query},
                 config={"configurable": {"session_id": session_id}},
             ):
+                history_turns = chunk.get("history_turns", history_turns)
                 token = chunk.get("answer", "")
                 if token:
                     yield _sse_token(token)
@@ -179,7 +189,7 @@ def _generation_stream(
     answer_tokens = len(answer_text) // 4
     record_tokens("out", answer_tokens, model_name)
 
-    yield _sse_metadata(sources, cached=False)
+    yield _sse_metadata(sources, cached=False, history_turns=history_turns)
 
 
 @router.post("/v1/query")

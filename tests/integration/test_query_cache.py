@@ -27,12 +27,16 @@ def setup(mock_connectors, monkeypatch):
     return TestClient(create_app())
 
 
-def _ask(client, session_id, question):
+def _events(client, session_id, question):
     response = client.post("/v1/query", json={"query": question, "session_id": session_id})
     assert response.status_code == 200
-    events = [
+    return [
         json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")
     ]
+
+
+def _ask(client, session_id, question):
+    events = _events(client, session_id, question)
     answer = "".join(e.get("content", "") for e in events)
     return answer, events[-1]["cached"]
 
@@ -59,6 +63,21 @@ def test_session_with_history_neither_reads_nor_writes_cache(setup):
     # and a session with history does not pick up bob's cached answer
     assert _ask(setup, alice, question)[1] is False
     assert _ask(setup, carol, question) == ("third", True)
+
+
+def test_metadata_counts_the_earlier_turns_sent_to_the_model(setup):
+    question, alice, bob = (uuid.uuid4().hex for _ in range(3))
+
+    def turns(session_id, q):
+        meta = _events(setup, session_id, q)[-1]
+        return meta["cached"], meta["history_turns"]
+
+    assert turns(alice, question) == (False, 0)
+    assert turns(alice, "second") == (False, 1)
+    assert turns(alice, "third") == (False, 2)
+    # Nothing is sent for a cached answer, but it counts as a turn for the next one.
+    assert turns(bob, question) == (True, 0)
+    assert turns(bob, "second") == (False, 1)
 
 
 def test_delete_invalidates_cache_with_redis_and_sync_ingestion(setup, monkeypatch):

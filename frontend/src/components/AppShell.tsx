@@ -1,52 +1,45 @@
-import { NavLink } from 'react-router-dom'
-import { ChatDots, Folder, Gear } from 'phosphor-react'
-import type { ReactNode } from 'react'
-
-interface Props {
-  children: ReactNode
-}
+import { useEffect } from 'react'
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import { markAppUsed } from '../lib/storage'
+import Logo from './Logo'
 
 const links = [
-  { to: '/', label: 'Chat', icon: ChatDots },
-  { to: '/documents', label: 'Documents', icon: Folder },
-  { to: '/settings', label: 'Settings', icon: Gear },
+  { to: '/chat', label: 'Chat' },
+  { to: '/documents', label: 'Documents' },
+  { to: '/status', label: 'Status' },
 ]
 
-export default function AppShell({ children }: Props) {
+export default function AppShell() {
+  // From now on `/` opens the chat instead of the landing page.
+  useEffect(markAppUsed, [])
+
   return (
-    <div className="min-h-screen bg-canvas">
-      <div className="ambient-blob top-[-200px] right-[-200px]" />
-      <nav className="sticky top-0 z-50 border-b border-border bg-canvas/80 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
-          <span className="font-serif text-lg tracking-[-0.03em] text-charcoal">
-            RAG Framework
-          </span>
-          <div className="flex items-center gap-1">
-            {links.map((link) => {
-              const Icon = link.icon
-              return (
-                <NavLink
-                  key={link.to}
-                  to={link.to}
-                  end={link.to === '/'}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-all duration-200 ${
-                      isActive
-                        ? 'bg-charcoal text-white'
-                        : 'text-muted hover:text-charcoal hover:bg-warm-bone'
-                    }`
-                  }
-                >
-                  <Icon size={16} weight="bold" />
-                  {link.label}
-                </NavLink>
-              )
-            })}
-          </div>
+    <div className="flex h-dvh flex-col">
+      <header className="shrink-0 border-b border-rule bg-paper">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link to="/about" className="flex items-center gap-2.5 font-semibold" aria-label="About RAG Framework">
+            <Logo />
+            <span className="hidden sm:inline">RAG Framework</span>
+          </Link>
+          <nav aria-label="Main" className="flex h-full gap-1">
+            {links.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) =>
+                  `flex items-center border-b-2 px-2.5 pt-0.5 sm:px-3 ${
+                    isActive ? 'border-ink font-semibold' : 'border-transparent text-muted hover:text-ink'
+                  }`
+                }
+              >
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
         </div>
-      </nav>
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        {children}
+      </header>
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <Outlet />
       </main>
     </div>
   )

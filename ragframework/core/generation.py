@@ -5,8 +5,8 @@ from typing import Any
 from langchain_core.chat_history import BaseChatMessageHistory
 from langchain_core.documents import Document
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage
-from langchain_core.output_parsers import StrOutputParser
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.outputs import ChatGeneration
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 logger = logging.getLogger(__name__)
@@ -25,8 +25,8 @@ class ConversationalRagChain:
     history passing: the history store stays whatever ``get_session_history``
     returns (our ``memory/`` backends). The session is chosen with
     ``config={"configurable": {"session_id": ...}}`` exactly as before, and
-    ``stream`` yields ``{"context": [...]}`` then ``{"answer": <token>}``
-    chunks like the old chain did.
+    ``stream`` yields ``{"context": [...], "history_turns": n}``, where n is the
+    number of earlier turns in the prompt, then ``{"answer": <token>}`` chunks.
     """
 
     def __init__(
@@ -41,7 +41,7 @@ class ConversationalRagChain:
             MessagesPlaceholder(variable_name="chat_history"),
             ("human", "{input}"),
         ])
-        self._answer_chain = prompt | llm | StrOutputParser()
+        self._model_chain = prompt | llm
         self._retriever = retriever
         self._get_session_history = get_session_history
 
@@ -57,6 +57,10 @@ class ConversationalRagChain:
     @staticmethod
     def _format_docs(docs: list[Document]) -> str:
         return "\n\n".join(d.page_content for d in docs)
+
+    @staticmethod
+    def _text(message: BaseMessage) -> str:
+        return ChatGeneration(message=message).text
 
     def _prepare(self, query: str, config: dict | None):
         history = self._get_session_history(self._session_id(config))
@@ -75,9 +79,14 @@ class ConversationalRagChain:
     def stream(self, input: dict[str, Any], config: dict | None = None) -> Iterator[dict]:
         query = input["input"]
         history, docs, payload = self._prepare(query, config)
-        yield {"context": docs}
+        # Counted from the prompt itself: the stored history can change meanwhile.
+        yield {"context": docs, "history_turns": len(payload["chat_history"]) // 2}
         parts: list[str] = []
-        for token in self._answer_chain.stream(payload):
+        # Take the text here instead of piping into StrOutputParser: closing a piped
+        # stream early makes LangChain read the model's answer to its end, so an
+        # abandoned question would keep generating and hold up other requests.
+        for chunk in self._model_chain.stream(payload):
+            token = self._text(chunk)
             if token:
                 parts.append(token)
                 yield {"answer": token}
@@ -88,7 +97,7 @@ class ConversationalRagChain:
     def invoke(self, input: dict[str, Any], config: dict | None = None) -> dict:
         query = input["input"]
         history, docs, payload = self._prepare(query, config)
-        answer = self._answer_chain.invoke(payload)
+        answer = self._text(self._model_chain.invoke(payload))
         self._save_turn(history, query, answer)
         return {"input": query, "context": docs, "answer": answer}
 
